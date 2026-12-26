@@ -1,1 +1,48 @@
-# Roadtrip-App
+# Road Trip
+
+Android app that colors a route by the weather forecast at the time you'd reach each part. This is milestone M2.
+
+## Works now
+- Route between US or Canadian towns, with alternates, on a real map
+- Stops with a time at each, reordering, and suggested stops for long trips
+- Risk colors, weather and trip time for when you'd reach each part, including official US weather alerts
+- Saved trips that reopen with their last route and forecast when there's no signal
+- Vehicles with fuel use, range, optional cost and earlier wind warnings
+- **Share road trip:** sends one trip as a file, with its route, vehicle and latest forecast. The other phone needs this app. Tapping the file, or **My trips > Open a shared trip**, shows a preview first
+- **Backup:** a file with all trips and vehicles, saved to a folder or sent to an app. Restoring adds trips and never deletes any
+- Services screen: day/night display, and tests for the outside services
+
+## Not in this version
+Google sign-in and sync (planned for v2), the departure chart, Explore, offline map background, PDF and 511. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop. Alerts don't cover Canada. Shared trips are copies, so send the file again after changes.
+
+## Build on Windows
+1. Install Node 22, JDK 17 and Android Studio (with an Android SDK).
+2. Set `ANDROID_HOME` to `%LOCALAPPDATA%\Android\Sdk`.
+3. Turn on USB debugging on the phone and plug it in.
+4. In this folder run `npm install`, then `npx expo run:android --variant release`.
+
+Expo Go won't run this app, because the map is a native module. Keep the folder path short (for example `C:\dev\roadtrip`), since long paths can break Windows builds.
+
+## Commands
+| Command | What it does |
+|---|---|
+| `npm test` | Logic and service tests, no network |
+| `npm run typecheck`, `npm run lint` | Code checks |
+| `npm run web` | Browser preview of the screens |
+| `node scripts/build-towns.mjs` | Rebuild the town list |
+
+## Layout
+- `src/domain`: risk, weather, timing and geography, with no app or network code
+- `src/services`: one file per outside service
+- `src/trip.tsx`: the current trip, saved trips and vehicles
+- `src/app`: screens; `src/components`: shared pieces. `TripMap.web.tsx` is only for the browser preview
+
+Trip and backup files are plain JSON, read and checked in `src/domain/share.ts`. Android opens them through `src/app/+native-intent.ts`.
+
+API keys are typed into the app and kept in the phone's encrypted storage. Never put them in this folder.
+
+## Signing
+Test APKs are signed with the public debug key that comes with the project template. Before Google sign-in or a Play Store release, make a private key and keep it outside this folder. Changing keys means uninstalling the old app first, so save a backup file before switching.
+
+## Design
+`docs/mockups` holds the approved screen mockups. They use sample data and open in any browser.
