@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { suggestDeparture, type Departure } from '../src/domain/departure';
 import { nightStop } from '../src/domain/overnight';
-import { chipsFor, rewardBrands, starsFrom } from '../src/domain/setup';
+import { chipsFor, offeredStops, rewardBrands, starsFrom, stopsFor } from '../src/domain/setup';
 import type { Stop, Timeline } from '../src/domain/types';
 
 it('turns chips into brands and keeps favorites that have no chip', () => {
@@ -10,6 +10,14 @@ it('turns chips into brands and keeps favorites that have no chip', () => {
   expect(starsFrom([], ['Pilot'])).toEqual(['Pilot']);
   expect(chipsFor(['Pilot', 'Flying J', 'TA'])).toEqual(['Pilot / Flying J']);
   expect(rewardBrands(["Love's Connect", 'Walmart+'])).toEqual(['Murphy USA', "Love's"]);
+});
+
+it('offers the stops that come with a membership first', () => {
+  expect(stopsFor('Walmart+')).toEqual(['Murphy USA']);
+  expect(stopsFor('Costco')).toEqual(['Costco']);
+  expect(offeredStops([], [])).not.toContain('Costco');
+  expect(offeredStops(['Costco', "Love's Connect"], [])[0]).toBe("Love's");
+  expect(offeredStops(['Costco'], [])[0]).toBe('Costco');
 });
 
 // 20 hours of driving at 50 mph, leaving at time 0

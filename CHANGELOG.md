@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Settings is now in the bottom menu
+- With stops, the swap button reorders them; Reverse the whole trip moved to the Stops screen
+- Removed the collapse arrow on the trip card; tap the map instead
 - First-run setup: highlights, vehicle, gas stops, memberships and driving habits, with Replay setup in Settings
 - Daily driving limit suggests nights on the road; day or night preference changes the suggested departure
 - Trip summary shows estimated gas (or charging) stops and fuel cost

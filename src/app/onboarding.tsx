@@ -8,7 +8,7 @@ import { Art } from '../components/setup/Art';
 import { Choice } from '../components/setup/Choice';
 import { Btn, Chip, Txt } from '../components/ui';
 import { BRANDS } from '../domain/places';
-import { chipsFor, DRIVE_HOURS, DRIVE_TIMES, hoursName, REWARDS, starsFrom, STOP_CHIPS } from '../domain/setup';
+import { chipsFor, DRIVE_HOURS, DRIVE_TIMES, hoursName, offeredStops, REWARDS, starsFrom, stopsFor } from '../domain/setup';
 import { FUELS, type FuelKind, KINDS, preset, type Vehicle, type VehicleKind } from '../domain/vehicle';
 import { type Choices, useChoices } from '../explore';
 import { finishFirstRun } from '../services/firstRun';
@@ -20,7 +20,7 @@ const SLIDES = [
   ['Pick a better time to leave', 'Drag the departure slider to dodge snow, ice, storms and crosswinds. The app suggests the calmest time.'],
   ['Explore along the way', 'Gas, hotels, food, sights and restrooms on your route, each with your arrival time. Road closures aren\u2019t included, so check 511 before you go.'],
 ];
-const STEPS = ['Welcome', 'Your vehicle', 'Gas stops', 'Memberships', 'Driving habits', 'All set'];
+const STEPS = ['Welcome', 'Your vehicle', 'Memberships', 'Gas stops', 'Driving habits', 'All set'];
 const LAST = STEPS.length - 1;
 const CLUBS = BRANDS.filter((b) => b.member).map((b) => b.name);
 const toggle = (list: string[], name: string) => (list.includes(name) ? list.filter((x) => x !== name) : [...list, name]);
@@ -52,6 +52,15 @@ function Setup({ vehicle, choices, choose }: { vehicle: Vehicle; choices: Choice
   const [preferMembers, setPreferMembers] = useState(choices.preferMembers);
   const [hours, setHours] = useState(choices.maxDriveHours);
   const [when, setWhen] = useState(choices.driveTime);
+
+  /** Joining preselects its stops and lists them first. Leaving takes them off again. */
+  const join = (name: string, mine: string[], set: (l: string[]) => void) => {
+    const on = !mine.includes(name);
+    set(toggle(mine, name));
+    const kept = [...members, ...rewards].filter((x) => x !== name).flatMap(stopsFor);
+    setStops((l) => (on ? [...new Set([...l, ...stopsFor(name)])] : l.filter((x) => !stopsFor(name).includes(x) || kept.includes(x))));
+    if (on && !members.length && !rewards.length) setPreferMembers(true);
+  };
 
   const ev = fuel === 'ev';
   const miles = amount(economy);
@@ -159,17 +168,17 @@ function Setup({ vehicle, choices, choose }: { vehicle: Vehicle; choices: Choice
             </>
           ) : step === 2 ? (
             <>
-              {heading('Where do you like to stop?', 'Your picks get a star in Explore. Choose any, or none.')}
-              <View style={chips}>{STOP_CHIPS.map((c) => <Chip key={c.name} label={c.name} on={stops.includes(c.name)} onPress={() => setStops(toggle(stops, c.name))} />)}</View>
+              {heading('Any memberships?', 'Nothing to sign in to. This only changes what Explore shows.')}
+              <View>
+                {CLUBS.map((n) => <SwitchRow key={n} label={n} note={`${n} pumps only show if this is on`} value={members.includes(n)} onChange={() => join(n, members, setMembers)} />)}
+                {REWARDS.map((r) => <SwitchRow key={r.name} label={r.name} note={r.note} value={rewards.includes(r.name)} onChange={() => join(r.name, rewards, setRewards)} />)}
+                <SwitchRow label="Put my membership stations first" note="If they're within about 2 miles of the route" value={preferMembers} onChange={setPreferMembers} />
+              </View>
             </>
           ) : step === 3 ? (
             <>
-              {heading('Any memberships?', 'Nothing to sign in to. This only changes what Explore shows.')}
-              <View>
-                {CLUBS.map((n) => <SwitchRow key={n} label={n} note={`${n} pumps only show if this is on`} value={members.includes(n)} onChange={() => setMembers(toggle(members, n))} />)}
-                {REWARDS.map((r) => <SwitchRow key={r.name} label={r.name} note={r.note} value={rewards.includes(r.name)} onChange={() => setRewards(toggle(rewards, r.name))} />)}
-                <SwitchRow label="Put my membership stations first" note="Even when another station is closer to the route" value={preferMembers} onChange={setPreferMembers} />
-              </View>
+              {heading('Where do you like to stop?', 'Your picks get a star in Explore. Ones from your memberships are already on.')}
+              <View style={chips}>{offeredStops([...members, ...rewards], stops).map((n) => <Chip key={n} label={n} on={stops.includes(n)} onPress={() => setStops(toggle(stops, n))} />)}</View>
             </>
           ) : step === 4 ? (
             <>
@@ -185,9 +194,9 @@ function Setup({ vehicle, choices, choose }: { vehicle: Vehicle; choices: Choice
               <View>
                 {recap(1, 'Vehicle', called)}
                 {recap(1, 'Fuel and range', `${FUELS[fuel]}, ${range ? `about ${range} mi` : 'range not set'}`)}
-                {recap(2, 'Favorite stops', stops.join(', ') || 'None')}
-                {recap(3, 'Memberships', joined.join(', ') || 'None')}
-                {recap(3, 'Membership stations first', preferMembers ? 'Yes' : 'No')}
+                {recap(2, 'Memberships', joined.join(', ') || 'None')}
+                {recap(2, 'Membership stations first', preferMembers ? 'Yes' : 'No')}
+                {recap(3, 'Favorite stops', stops.join(', ') || 'None')}
                 {recap(4, 'Most driving in a day', hoursName(hours))}
                 {recap(4, 'Time of day', DRIVE_TIMES.find((d) => d.id === when)!.name)}
               </View>

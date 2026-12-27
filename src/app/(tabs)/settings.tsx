@@ -33,7 +33,7 @@ export default function Settings() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const joined = [...BRANDS.filter((b) => members.includes(b.name)).map((b) => b.name), ...rewards].join(', ');
   return (
-    <Screen title="Settings">
+    <Screen title="Settings" tab>
       <Group title="Your defaults">
         <Row to="/vehicles" name="Vehicle" now={`${vehicles[0].name}, ${describe(vehicles[0])}`} />
         <Row to="/settings/gas" name="Gas brands and memberships" now={`Favorites: ${stars.join(', ') || 'none'}. Memberships: ${joined || 'none'}`} />

@@ -175,11 +175,10 @@ export default function TripScreen() {
             <View style={{ height: 1, backgroundColor: t.line }} />
             <Field label="Leave" value={leaveText} onPress={() => setTiming(true)} action="Edit" />
           </View>}
-          <View style={{ gap: 8 }}>
-            <IconBtn name="gear" label="Settings" onPress={() => router.push('/settings')} />
-            {from && to && !compact ? <IconBtn name="swap" label="Swap start and destination" onPress={() => change(() => trip.setPlaces(to, from, [...stops].reverse()))} /> : null}
-            {editing && option && !trip.error ? <IconBtn name="up" label="Hide trip details" onPress={() => setEditing(false)} /> : null}
-          </View>
+          {/* With stops, the order is the thing to change. Reversing the whole trip is on that screen. */}
+          {from && to && !compact ? (stops.length
+            ? <IconBtn name="swap" label="Reorder stops" onPress={() => router.push('/stops')} />
+            : <IconBtn name="swap" label="Swap start and destination" onPress={() => change(() => trip.setPlaces(to, from, []))} />) : null}
         </View>
         {trip.loading ? (
           <View style={[s.status, { backgroundColor: t.sheet }]} accessibilityLiveRegion="polite">

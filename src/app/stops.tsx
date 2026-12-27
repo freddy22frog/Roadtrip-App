@@ -67,6 +67,7 @@ export default function Stops() {
         );
       })}
       <Btn quiet label="Add a stop" onPress={() => setAdding(true)} />
+      {from && to ? <Btn quiet label="Reverse the whole trip" onPress={() => { const flipped = [...stops].reverse(); setStops(flipped); trip.setPlaces(to, from, flipped); }} /> : null}
       <Txt muted>{to ? `Destination: ${to.name}` : 'Destination not chosen yet'}</Txt>
       {stops.length ? <Txt size={14} muted>Trips with stops show one route. Overnight counts as 10 hours.</Txt> : null}
       {adding ? (

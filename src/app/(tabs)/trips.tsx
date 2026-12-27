@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Input, Screen } from '../../components/Screen';
-import { Btn, IconBtn, Notice, Txt } from '../../components/ui';
+import { Btn, Notice, Txt } from '../../components/ui';
 import { clock, monthDay, weekday } from '../../domain/time';
 import type { SavedTrip } from '../../domain/trips';
 import { fileName } from '../../domain/share';
@@ -51,7 +51,7 @@ export default function Trips() {
   const share = (x: SavedTrip) => trip.tripFile(x).then((text) => sendFile(fileName(x.name), text, 'Share road trip'))
     .catch(() => setMessage("The trip file couldn't be made. Check that this phone has free space, then try again."));
   return (
-    <Screen title="My trips" tab action={<IconBtn name="gear" label="Settings" onPress={() => router.push('/settings')} />}>
+    <Screen title="My trips" tab>
       <Btn quiet label="Start a new trip" onPress={() => { trip.startNew(); back(); }} />
       <Btn quiet label="Open a shared trip" onPress={openFile} />
       {gone ? <Notice level={null}><Txt>{`${gone.name} deleted`}</Txt><Btn quiet label="Undo" onPress={() => { trip.restoreTrip(gone); setGone(null); }} /></Notice> : null}

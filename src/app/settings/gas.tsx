@@ -15,10 +15,10 @@ export default function Gas() {
       </Section>
       <Section title="Rewards programs" note="Their stations get a star in Explore.">
         {REWARDS.map((r) => <SwitchRow key={r.name} label={r.name} note={r.note} value={rewards.includes(r.name)} onChange={() => choose({ rewards: toggle(rewards, r.name) })} />)}
-        <SwitchRow label="Put my membership stations first" note="Even when another station is closer to the route" value={preferMembers} onChange={(v) => choose({ preferMembers: v })} />
+        <SwitchRow label="Put my membership stations first" note="If they're within about 2 miles of the route" value={preferMembers} onChange={(v) => choose({ preferMembers: v })} />
       </Section>
       <Section title="Favorite brands" note="Listed first at each exit. To see only these, use Filters in Explore.">
-        {BRANDS.filter((b) => !b.member).map((b) => <SwitchRow key={b.name} label={b.name} note={b.truck ? 'Truck stop' : undefined} value={stars.includes(b.name)} onChange={() => choose({ stars: toggle(stars, b.name) })} />)}
+        {BRANDS.filter((b) => !b.member || members.includes(b.name)).map((b) => <SwitchRow key={b.name} label={b.name} note={b.truck ? 'Truck stop' : undefined} value={stars.includes(b.name)} onChange={() => choose({ stars: toggle(stars, b.name) })} />)}
       </Section>
     </Screen>
   );

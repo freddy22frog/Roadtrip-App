@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { Icon, Txt } from '../../components/ui';
 import { useTheme } from '../../theme';
 
-const TABS = [['index', 'Trip', 'route'], ['explore', 'Explore', 'explore'], ['trips', 'My trips', 'trips']] as const;
+const TABS = [['index', 'Trip', 'route'], ['explore', 'Explore', 'explore'], ['trips', 'My trips', 'trips'], ['settings', 'Settings', 'gear']] as const;
 
 export default function TabsLayout() {
   const t = useTheme();
