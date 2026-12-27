@@ -20,6 +20,7 @@ import { filterText } from '../../domain/filters';
 import { pointAt } from '../../domain/geo';
 import { hoursText } from '../../domain/hours';
 import { googleSearch, livePrice } from '../../domain/links';
+import { rewardBrands } from '../../domain/setup';
 import { brandInfo, type FoundPlace, isMemberOnly, placeName } from '../../domain/places';
 import { BREAK_MIN, planBreaks } from '../../domain/breaks';
 import { type Restroom, restroomsAhead } from '../../domain/restrooms';
@@ -132,8 +133,11 @@ export default function Explore() {
   }, [tab, searched, source.all, position.mi, ev, choices, large, grade]);
 
   const missing = useMemo(() => (searched && source.ready ? source.missing.filter(([, b]) => b > position.mi) : []), [searched, source.ready, source.missing, position.mi]);
-  const rows = useMemo(() => (option ? buildRows(visible, missing, option, opened, choices.stars, tab === 'fuel' && !ev && prices.state === 'ok' ? { grade, rows: prices.rows } : null) : []),
-    [visible, missing, option, opened, choices.stars, tab, ev, prices, grade]);
+  // Favorites and rewards brands are starred. Members-only brands join them at the top when asked to.
+  const starred = useMemo(() => [...choices.stars, ...rewardBrands(choices.rewards)], [choices.stars, choices.rewards]);
+  const ranked = useMemo(() => (choices.preferMembers ? [...starred, ...choices.members] : choices.stars), [starred, choices.preferMembers, choices.members, choices.stars]);
+  const rows = useMemo(() => (option ? buildRows(visible, missing, option, opened, ranked, tab === 'fuel' && !ev && prices.state === 'ok' ? { grade, rows: prices.rows } : null) : []),
+    [visible, missing, option, opened, ranked, tab, ev, prices, grade]);
 
   const hotels = useMemo(() => stay.hotels.filter((h) => !family || (family === 'Independent' ? !h.place.brand : h.place.brand === family)), [stay.hotels, family]);
   const families = useMemo(() => [...new Set(stay.hotels.map((h) => h.place.brand ?? 'Independent'))].sort((a, b) => Number(a === 'Independent') - Number(b === 'Independent') || a.localeCompare(b)), [stay.hotels]);
@@ -304,7 +308,7 @@ export default function Explore() {
     return (
       <>
         <PlaceRow icon={placeIcon(p)} title={placeName(p)} sub={p.type ? `${p.type}, ${miles(x.off)}` : miles(x.off)} note={far ? `Past your range on this ${ev ? 'charge' : 'tank'}` : null}
-          piece={pieceAt(timeline, x.mi)} eta={eta} zone={z} days={days} on={isStop(p.at)} star={!!p.brand && choices.stars.includes(p.brand)} expanded={open} selected={x.key === picked} onPress={onPress} />
+          piece={pieceAt(timeline, x.mi)} eta={eta} zone={z} days={days} on={isStop(p.at)} star={!!p.brand && starred.includes(p.brand)} expanded={open} selected={x.key === picked} onPress={onPress} />
         {open ? <Details x={x} eta={eta} zone={z} option={option} on={isStop(p.at)} diesel={grade === 'diesel' && !ev} busy={trip.loading} onStop={() => toggleStop(x)} onNav={() => setNav({ name: placeName(p), at: p.at })} go={go} /> : null}
       </>
     );

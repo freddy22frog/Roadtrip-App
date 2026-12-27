@@ -4,6 +4,8 @@ import { type Along, alongRoute, makeMatcher, sections, searchLine, type Span, u
 import { type AreaPrice, type Grade } from './domain/fuelAreas';
 import { distanceMi, interpolate } from './domain/geo';
 import { type FoundPlace, mergePlaces, placeName } from './domain/places';
+import { nightStop, OVERNIGHT_MIN } from './domain/overnight';
+import type { DriveTime } from './domain/setup';
 import { newId } from './domain/trips';
 import { regionAt, townNear, townsAlong } from './domain/towns';
 import { STATE_NAMES, stateCode } from './domain/states';
@@ -23,7 +25,6 @@ const DAY = 86400;
 /** Searches older than this are repeated when there's signal */
 const FRESH = 60 * DAY;
 const SECTION_MI = 75;
-const OVERNIGHT_MIN = 300;
 
 export type Choices = {
   stars: string[]; members: string[]; truckStops: boolean; onlyStars: boolean;
@@ -31,8 +32,12 @@ export type Choices = {
   large: boolean | null; grade: Grade | null; adults: number; children: number;
   /** Longest drive between breaks with kids aboard, in minutes. null when they aren't. */
   kids: number | null;
+  /** Rewards programs, and whether their stations and members-only ones are listed first */
+  rewards: string[]; preferMembers: boolean;
+  /** 0 is no limit */
+  maxDriveHours: number; driveTime: DriveTime;
 };
-const DEFAULTS: Choices = { stars: [], members: [], truckStops: false, onlyStars: false, large: null, grade: null, adults: 2, children: 0, kids: null };
+const DEFAULTS: Choices = { stars: [], members: [], truckStops: false, onlyStars: false, large: null, grade: null, adults: 2, children: 0, kids: null, rewards: [], preferMembers: false, maxDriveHours: 0, driveTime: 'any' };
 
 let chosen = DEFAULTS;
 let edits: Partial<Choices> = {};
@@ -208,6 +213,7 @@ export type StayTown = { id: string; name: string; region: string; at: LngLat; m
 /** Towns you could sleep in: overnight stops, larger towns on the way, then the destination. */
 export function useTowns(trip: Trip, option: Option | null, match: ReturnType<typeof makeMatcher> | null) {
   const { stops, to } = trip.plan;
+  const [{ maxDriveHours }] = useChoices();
   return useMemo(() => {
     if (!option || !match || !to) return { towns: [] as StayTown[], first: null as StayTown | null };
     const { route, timeline } = option;
@@ -224,12 +230,14 @@ export function useTowns(trip: Trip, option: Option | null, match: ReturnType<ty
     const end = make(to, route.miles, false);
     const others = known.filter((t) => ![...own, end].some((o) => o.name === t.name || Math.abs(o.mi - t.mi) < 5));
     const towns = [...own.filter((o, i) => own.findIndex((x) => x.name === o.name) === i), ...others].sort((a, b) => a.mi - b.mi).concat(own.some((o) => o.name === end.name) ? [] : [end]);
-    const long = timeline.arrive - timeline.depart > 10 * 3600;
-    const target = timeline.depart + 8 * 3600;
+    // With a daily limit set, the search starts where that first day ends
+    const night = nightStop(timeline, route.stopMi, stops, maxDriveHours);
+    const long = maxDriveHours ? !!night : timeline.arrive - timeline.depart > 10 * 3600;
+    const target = night?.at ?? timeline.depart + 8 * 3600;
     const first = towns.find((t) => t.overnight)
       ?? (long ? towns.reduce((x, y) => (Math.abs(timeAt(timeline, y.mi) - target) < Math.abs(timeAt(timeline, x.mi) - target) ? y : x)) : end);
     return { towns, first };
-  }, [option, match, stops, to]);
+  }, [option, match, stops, to, maxDriveHours]);
 }
 
 export type Hotel = { place: FoundPlace; mi: number; off: number };

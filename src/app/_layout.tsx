@@ -4,18 +4,25 @@ import { Overpass_700Bold } from '@expo-google-fonts/overpass/700Bold';
 import { Overpass_800ExtraBold } from '@expo-google-fonts/overpass/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { NavigationBar } from 'expo-navigation-bar';
-import { Stack } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { needsFirstRun } from '../services/firstRun';
 import { TripProvider } from '../trip';
 import { ThemeProvider, useTheme } from '../theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-function Screens() {
+function Screens({ firstRun }: { firstRun: boolean }) {
   const t = useTheme();
+  const router = useRouter();
+  const [opening] = useState(usePathname());
+  useEffect(() => {
+    // A shared trip file that opened the app is shown first
+    if (firstRun && opening === '/') router.replace('/onboarding');
+  }, [firstRun, opening, router]);
   return (
     <>
       <StatusBar style={t.night ? 'light' : 'dark'} />
@@ -27,13 +34,16 @@ function Screens() {
 
 export default function Layout() {
   const [ready, failed] = useFonts({ Overpass_400Regular, Overpass_600SemiBold, Overpass_700Bold, Overpass_800ExtraBold });
+  const [firstRun, setFirstRun] = useState<boolean | null>(null);
+  useEffect(() => { needsFirstRun().then(setFirstRun, () => setFirstRun(false)); }, []);
+  const loaded = (ready || !!failed) && firstRun !== null;
   useEffect(() => {
-    if (ready || failed) SplashScreen.hideAsync().catch(() => {});
-  }, [ready, failed]);
-  if (!ready && !failed) return null;
+    if (loaded) SplashScreen.hideAsync().catch(() => {});
+  }, [loaded]);
+  if (!loaded) return null;
   return (
     <SafeAreaProvider>
-      <ThemeProvider><TripProvider><Screens /></TripProvider></ThemeProvider>
+      <ThemeProvider><TripProvider><Screens firstRun={firstRun} /></TripProvider></ThemeProvider>
     </SafeAreaProvider>
   );
 }

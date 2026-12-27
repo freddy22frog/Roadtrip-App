@@ -11,6 +11,7 @@ import { TripMap } from '../../components/TripMap';
 import { Input } from '../../components/Screen';
 import { Btn, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Txt } from '../../components/ui';
 import { groupStops, stopName } from '../../domain/detours';
+import { pointAt } from '../../domain/geo';
 import { clock, dayNumber, duration, monthDay, weekday, zoneName } from '../../domain/time';
 import { worstOf, zoneAt } from '../../domain/timeline';
 import { regionAt, townNear } from '../../domain/towns';
@@ -20,9 +21,10 @@ import { useTheme } from '../../theme';
 import { addStop, suggestStops, newId } from '../../domain/trips';
 import { fileName } from '../../domain/share';
 import type { SavedTrip } from '../../domain/trips';
+import { nightStop } from '../../domain/overnight';
 import { gradeFor, routePrice } from '../../domain/fuelAreas';
 import { fuelFor, gasStops } from '../../domain/vehicle';
-import { useAreaPrices } from '../../explore';
+import { useAreaPrices, useChoices } from '../../explore';
 import { sendFile } from '../../services/files';
 import { type Option, type Trip, useTrip } from '../../trip';
 
@@ -244,6 +246,7 @@ export default function TripScreen() {
                 ) : null}
                 <Times option={option} traffic={traffic} />
                 {stops.length ? <Stops trip={trip} option={option} /> : null}
+                <Overnight trip={trip} option={option} />
                 <Fuel trip={trip} option={option} onPress={() => router.push('/vehicles')} />
                 <View>
                   <Txt size={18} weight={700} accessibilityRole="header" style={{ marginBottom: 4 }}>Along the way</Txt>
@@ -319,6 +322,21 @@ function arriveText(option: Option, depart: number, zone: string, startZone: str
   return `Arrive ${dayNumber(arrive, zone) === dayNumber(depart, startZone) ? '' : `${weekday(arrive, zone)} `}${clock(arrive, zone)}`;
 }
 
+/** Shown when the drive is longer than the most you like to do in a day */
+function Overnight({ trip, option }: { trip: Trip; option: Option }) {
+  const t = useTheme();
+  const [{ maxDriveHours }] = useChoices();
+  const night = nightStop(option.timeline, option.route.stopMi, trip.plan.stops, maxDriveHours);
+  if (!night) return null;
+  const town = townNear(pointAt(option.route, night.mi));
+  const zone = zoneAt(option.timeline, night.mi);
+  return (
+    <View style={[s.times, { backgroundColor: t.raise }]}>
+      <Txt weight={700}>{night.nights === 1 ? 'Plan a night on the road' : `Plan about ${night.nights} nights on the road`}</Txt>
+      <Txt size={14}>{`${maxDriveHours} hours of driving ends ${town ? `near ${town}` : `around mile ${Math.round(night.mi)}`}, about ${clock(night.at, zone)}. Look under Stay in Explore.`}</Txt>
+    </View>
+  );
+}
 
 function Field({ label: l, value, onPress, empty, action }: { label: string; value: string; onPress: () => void; empty?: boolean; action?: string }) {
   const t = useTheme();

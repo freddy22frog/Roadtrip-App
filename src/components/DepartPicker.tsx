@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { bestDeparture, type Departure, dayTimes, rateDeparture } from '../domain/departure';
+import { type Departure, dayTimes, rateDeparture, suggestDeparture } from '../domain/departure';
 import { addDays, clock, dayNumber, duration, hourOf, monthDay, nextHalfHour, weekday, zoneName } from '../domain/time';
 import type { Timeline } from '../domain/types';
+import { useChoices } from '../explore';
 import { useTheme } from '../theme';
 import { TimeSlider } from './TimeSlider';
 import { Btn, IconBtn, levelName, RiskIcon, Txt } from './ui';
@@ -16,6 +17,7 @@ export function DepartPicker({ value, timeZone, leaving, arriveZone = timeZone, 
 }) {
   const t = useTheme();
   const inset = useSafeAreaInsets();
+  const [{ driveTime }] = useChoices();
   const [first] = useState(() => nextHalfHour(Math.floor(Date.now() / 1000)));
   const [when, setWhen] = useState(Math.max(value, first));
   const today = dayNumber(first, timeZone);
@@ -27,7 +29,9 @@ export function DepartPicker({ value, timeZone, leaving, arriveZone = timeZone, 
   const rated = useMemo(() => (leaving ? times.map((x) => rateDeparture(leaving(x))) : null), [times, leaving]);
   const index = Math.max(0, times.findLastIndex((x) => x <= when));
   const mine = useMemo(() => (leaving ? rateDeparture(leaving(when)) : null), [leaving, when]);
-  const best = useMemo(() => (rated ? bestDeparture(rated, (x) => hourOf(x, timeZone)) : null), [rated, timeZone]);
+  const { best, looked } = useMemo(() => (rated
+    ? suggestDeparture(rated, (x) => hourOf(x, timeZone), (d) => dayNumber(d.arrive, arriveZone) === dayNumber(d.at, timeZone), driveTime, (x) => hourOf(x, arriveZone))
+    : { best: null, looked: '' }), [rated, timeZone, arriveZone, driveTime]);
   const nudge = (by: number, label: string, says: string) => (
     <Pressable accessibilityRole="button" accessibilityLabel={says} onPress={() => shift(by)}
       style={({ pressed }) => [s.step, { backgroundColor: t.raise, borderColor: t.line, opacity: pressed ? 0.7 : 1 }]}>
@@ -85,7 +89,7 @@ export function DepartPicker({ value, timeZone, leaving, arriveZone = timeZone, 
               <View style={[s.best, { borderColor: t.line }]}>
                 <View style={{ flex: 1 }}>
                   <Txt weight={700}>{`Best time: ${clock(best.at, timeZone)}`}</Txt>
-                  <Txt size={14} muted>{`${sums(best)}. Looks at 5 AM to 8 PM.`}</Txt>
+                  <Txt size={14} muted>{`${sums(best)}. ${looked}`}</Txt>
                 </View>
                 {best.at === when ? <Txt size={14} weight={700} color={t.act}>Chosen</Txt> : <Btn quiet label="Use it" onPress={() => setWhen(best.at)} />}
               </View>

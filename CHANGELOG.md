@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- First-run setup: highlights, vehicle, gas stops, memberships and driving habits, with Replay setup in Settings
+- Daily driving limit suggests nights on the road; day or night preference changes the suggested departure
 - Trip summary shows estimated gas (or charging) stops and fuel cost
 
 ## 0.5.7
