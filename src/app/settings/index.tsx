@@ -1,6 +1,7 @@
 import { type Href, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { expo as app } from '../../../app.json';
 import { Screen } from '../../components/Screen';
 import { Icon, Txt } from '../../components/ui';
 import { BRANDS } from '../../domain/places';
@@ -47,6 +48,7 @@ export default function Settings() {
         <Row to="/settings/about" name="Data sources and privacy" />
         <Row to="/settings/tests" name="Test connections" />
       </Group>
+      <Txt size={14} muted style={{ textAlign: 'center' }}>{`Road Trip version ${app.version} (build ${app.android.versionCode})`}</Txt>
     </Screen>
   );
 }

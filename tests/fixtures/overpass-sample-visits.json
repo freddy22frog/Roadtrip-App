@@ -1,0 +1,89 @@
+{
+ "note": "Made-up places for tests, set beside the Denver to Laramie road. Not from OpenStreetMap.",
+ "elements": [
+  {
+   "type": "node",
+   "id": 900001,
+   "lat": 40.15253,
+   "lon": -104.97533,
+   "tags": {
+    "amenity": "restaurant",
+    "cuisine": "mexican;tex_mex",
+    "name": "Sample Cantina"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900002,
+   "lat": 40.61415,
+   "lon": -104.99542,
+   "tags": {
+    "amenity": "cafe",
+    "name": "Sample Coffee House"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900003,
+   "lat": 40.63177,
+   "lon": -104.99705,
+   "tags": {
+    "amenity": "fast_food",
+    "cuisine": "burger",
+    "name": "Sample Burger Stand"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900004,
+   "lat": 41.15393,
+   "lon": -105.39112,
+   "tags": {
+    "amenity": "restaurant",
+    "opening_hours": "Mo-Su 07:00-21:00",
+    "name": "Sample Diner"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900005,
+   "lat": 40.29849,
+   "lon": -104.9235,
+   "tags": {
+    "tourism": "museum",
+    "name": "Sample History Museum"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900006,
+   "lat": 40.8051,
+   "lon": -104.93957,
+   "tags": {
+    "historic": "fort",
+    "name": "Sample Old Fort"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900007,
+   "lat": 41.09812,
+   "lon": -105.08676,
+   "tags": {
+    "tourism": "viewpoint",
+    "name": "Sample Overlook"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900008,
+   "lat": 41.17896,
+   "lon": -105.40039,
+   "tags": {
+    "tourism": "attraction",
+    "historic": "monument",
+    "name": "Sample Monument"
+   }
+  }
+ ]
+}

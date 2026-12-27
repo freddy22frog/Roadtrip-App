@@ -14,7 +14,7 @@ export type Restroom = Along & {
   last: boolean;
 };
 
-const OFF_LIMIT = { fuel: 1, charge: 0, rest: 1, toilet: 0.5, stay: 0, exit: 0 } as const;
+const OFF_LIMIT = { fuel: 1, charge: 0, rest: 1, toilet: 0.5, stay: 0, food: 0, sight: 0, exit: 0 } as const;
 /** Rough minutes to leave the road and reach a place */
 const detour = (off: number) => 1 + off * 2;
 

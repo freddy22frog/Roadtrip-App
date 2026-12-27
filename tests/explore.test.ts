@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import osm from './fixtures/overpass-denver-laramie.json';
+import visits from './fixtures/overpass-sample-visits.json';
 import valhalla from './fixtures/valhalla-denver-slc.json';
 import { markOf, markPoints, nearest } from '../src/components/marks';
 import { alongRoute, makeMatcher, searchLine, sections, uncovered } from '../src/domain/corridor';
@@ -265,5 +266,30 @@ describe('filter summary', () => {
     expect(filterText(none)).toBe('Regular');
     expect(filterText({ ...none, truckStops: true, onlyStars: true, large: true, leftMi: 210.4 })).toBe('Regular, truck stops only, favorites only, large vehicle, 210 miles of fuel left');
     expect(filterText({ ...none, ev: true, truckStops: true, leftMi: 100 })).toBe('Fast chargers, 100 miles of charge left');
+  });
+});
+
+describe('food and sights', () => {
+  const sample = readPlaces(visits.elements);
+  it('reads what each place is', () => {
+    expect(sample.map((p) => [p.kind, p.type])).toEqual([
+      ['food', 'Mexican'], ['food', 'Café'], ['food', 'Burger'], ['food', 'Restaurant'],
+      ['sight', 'Museum'], ['sight', 'Historic fort'], ['sight', 'Viewpoint'], ['sight', 'Attraction'],
+    ]);
+  });
+  it('leaves out places with no name', () => {
+    expect(readPlace({ type: 'node', id: 1, lat: 40, lon: -105, tags: { amenity: 'restaurant' } })).toBeNull();
+  });
+  it('keeps sights farther from the road than food', () => {
+    const along = alongRoute(slc, match, sample);
+    // The route passes the fort twice, so it is listed twice
+    expect(along).toHaveLength(9);
+    expect(along.every((x) => x.off <= (x.place.kind === 'food' ? 0.5 : 5))).toBe(true);
+  });
+  it('asks only for what the tab shows', () => {
+    const spot: LngLat[] = [[-105, 40], [-105, 40.1]];
+    expect(roadQuery('food', spot)).toContain('fast_food');
+    expect(roadQuery('food', spot)).not.toContain('historic');
+    expect(roadQuery('sights', spot)).toContain('historic');
   });
 });

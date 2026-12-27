@@ -55,7 +55,7 @@ export function makeMatcher(route: Route): Matcher {
 export type Along = { key: string; place: FoundPlace; mi: number; off: number; exit: string | null };
 
 /** Farthest a place may be from the route, in miles */
-const LIMIT = { fuel: 2, charge: 2, rest: 1, toilet: 0.35, stay: 8, exit: 0.15 } as const;
+const LIMIT = { fuel: 2, charge: 2, rest: 1, toilet: 0.35, stay: 8, food: 0.5, sight: 5, exit: 0.15 } as const;
 const roadAt = (route: Route, mi: number) => route.roads.find((r) => mi >= r.fromMi && mi < r.toMi)?.name ?? '';
 
 /** Puts found places in driving order, with the exit to take when the map lists one. */

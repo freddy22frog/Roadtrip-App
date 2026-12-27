@@ -53,11 +53,11 @@ const ICONS = {
   fuel: 'M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4M14 12h2a2 2 0 0 1 2 2v3a1.500 1.500 0 0 0 3 0V9l-3-3',
   stay: 'M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6M5.200 11a1.800 1.800 0 1 0 3.600 0a1.800 1.800 0 1 0-3.600 0',
   rest: 'M4 20V8M20 20V8M4 12h16M2 8h20M8 20v-4h8v4',
+  food: 'M6 3v6a2 2 0 0 0 4 0V3M8 3v18M17 3c-2 1-3 4-3 8h3v10',
+  sight: 'M4 8h3l2-3h6l2 3h3v11H4zM8.500 13a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0',
   potty: 'M7 3v8h11a6 6 0 0 1-6 6H9.500L9 21h7M7 3H4v8h3l1.500 5',
   star: 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z',
   open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
-  expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
-  shrink: 'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7',
   minus: 'M5 12h14',
   plus: 'M12 5v14M5 12h14',
   next: 'M9 5l7 7-7 7',
@@ -139,7 +139,35 @@ export function Chip({ label, on, onPress, icon, grow, role = 'button' }: { labe
   );
 }
 
+type Step = { label: string; onPress: () => void } | null;
+/** The top edge of a panel, with the arrows that make it bigger or smaller */
+export function Grip({ up, down }: { up: Step; down: Step }) {
+  const t = useTheme();
+  const arrow = (name: 'up' | 'down', step: Step) => (step ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={step.label} onPress={step.onPress} hitSlop={8} style={({ pressed }) => [s.arrow, { backgroundColor: pressed ? t.line : t.raise }]}>
+      <Icon name={name} color={t.mut} />
+    </Pressable>
+  ) : null);
+  return <View style={s.grip}>{arrow('down', down)}{arrow('up', up)}</View>;
+}
+
+/** An icon over its name, so several tabs fit side by side */
+export function Tab({ label, on, onPress, icon }: { label: string; on: boolean; onPress: () => void; icon: keyof typeof ICONS }) {
+  const t = useTheme();
+  const ink = on ? t.onAct : t.ink;
+  return (
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={onPress}
+      style={({ pressed }) => [s.tab, { backgroundColor: on ? t.act : t.raise, borderColor: on ? t.act : t.line, opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name={icon} size={20} color={ink} />
+      <Txt size={13} weight={700} color={ink} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</Txt>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
+  grip: { flexDirection: 'row', justifyContent: 'center', gap: 16, paddingVertical: 3 },
+  arrow: { width: 88, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  tab: { flexGrow: 1, flexBasis: 'auto', minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 4, paddingVertical: 3, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 13, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
   btn: { minHeight: 50, borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

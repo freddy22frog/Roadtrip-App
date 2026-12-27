@@ -59,9 +59,10 @@ export function useShownOption(trip: Trip): Option | null {
 }
 
 type Loaded = { area: Area; places: FoundPlace[] };
+const NONE: FoundPlace[] = [];
 
 /** Everything found along the route so far, and what's still to search. Searches only while `on`. */
-export function useRoadPlaces(option: Option | null, kind: SearchKind, from: number, on: boolean) {
+export function useRoadPlaces(option: Option | null, kind: SearchKind, from: number, on: boolean, exits: FoundPlace[] = NONE) {
   const route = option?.route ?? null;
   const [areas, setAreas] = useState<Area[] | null>(null);
   const [loaded, setLoaded] = useState<Loaded[]>([]);
@@ -77,7 +78,7 @@ export function useRoadPlaces(option: Option | null, kind: SearchKind, from: num
     if (!areas || !match) return;
     let live = true;
     void (async () => {
-      const want = areas.filter((a) => !loaded.some((l) => l.area.id === a.id) && a.line.some((p, i) => i % 5 === 0 && match(p, 0.75).length));
+      const want = areas.filter((a) => a.kind === kind && !loaded.some((l) => l.area.id === a.id) && a.line.some((p, i) => i % 5 === 0 && match(p, 0.75).length));
       if (!want.length) return;
       const got = await Promise.all(want.map(async (area) => ({ area, places: await loadPlaces(area.id) })));
       const good = got.filter((g): g is Loaded => !!g.places);
@@ -87,7 +88,7 @@ export function useRoadPlaces(option: Option | null, kind: SearchKind, from: num
       if (lost.length) setAreas((a) => a && a.filter((x) => !lost.includes(x.id)));
     })();
     return () => { live = false; };
-  }, [areas, match, loaded]);
+  }, [areas, match, loaded, kind]);
 
   const [checked] = useState(nowSec);
   const missing = useMemo(() => {
@@ -101,10 +102,12 @@ export function useRoadPlaces(option: Option | null, kind: SearchKind, from: num
     return uncovered(route, loaded.filter((l) => l.area.kind === kind && checked - l.area.at < FRESH).map((l) => l.area.line));
   }, [route, areas, loaded, kind, checked]);
 
-  const all = useMemo(() => (route && match ? alongRoute(route, match, loaded.flatMap((l) => l.places)) : []), [route, match, loaded]);
+  const all = useMemo(() => (route && match ? alongRoute(route, match, [...loaded.flatMap((l) => l.places), ...exits]) : []), [route, match, loaded, exits]);
+  // Only the road search finds exits, so the other lists borrow them from it
+  const ownExits = useMemo(() => loaded.flatMap((l) => l.places).filter((p) => p.kind === 'exit'), [loaded]);
 
   // Saved searches must be read before asking the server for the same road
-  const pending = !!areas && !!match && areas.some((a) => !loaded.some((l) => l.area.id === a.id) && a.line.some((p, i) => i % 5 === 0 && match(p, 0.75).length));
+  const pending = !!areas && !!match && areas.some((a) => a.kind === kind && !loaded.some((l) => l.area.id === a.id) && a.line.some((p, i) => i % 5 === 0 && match(p, 0.75).length));
   const next = useMemo(() => {
     const todo = sections(stale, size);
     return todo.find(([, b]) => b > from) ?? todo[0] ?? null;
@@ -137,7 +140,7 @@ export function useRoadPlaces(option: Option | null, kind: SearchKind, from: num
     return () => { ctl.abort(); setSearching(null); };
   }, [on, route, areas, pending, a, b, failed, kind]);
 
-  return { all, missing, searching, ready: !!areas && !pending, error: failed, match, retry: useCallback(() => setProblem(null), []) };
+  return { all, exits: ownExits, missing, searching, ready: !!areas && !pending, error: failed, match, retry: useCallback(() => setProblem(null), []) };
 }
 
 export type Position = {

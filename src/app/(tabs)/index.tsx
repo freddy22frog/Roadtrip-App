@@ -7,7 +7,7 @@ import { StartTrip } from '../../components/StartTrip';
 import { PlacePicker } from '../../components/PlacePicker';
 import { TripMap } from '../../components/TripMap';
 import { Input } from '../../components/Screen';
-import { Btn, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Txt } from '../../components/ui';
+import { Btn, Grip, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Txt } from '../../components/ui';
 import { clock, dayNumber, duration, monthDay, weekday, zoneName } from '../../domain/time';
 import { worstOf, zoneAt } from '../../domain/timeline';
 import { townNear } from '../../domain/towns';
@@ -174,9 +174,6 @@ export default function TripScreen() {
         ) : null}
       </View>
 
-      {compact && !seg ? (
-        <View style={[s.corner, { top: topH + 8 }]}><IconBtn name={full ? 'shrink' : 'expand'} label={full ? 'Smaller map' : 'Full map'} onPress={() => { setFull(!full); setOpen(false); setEditing(false); }} /></View>
-      ) : null}
       {option && small ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`${arriveText(option, depart, to?.timeZone ?? zone, zone)}. ${levelName(worstOf(option.segments)?.level ?? null)} risk. Show trip`} onPress={() => setFull(false)}
           onLayout={(e) => setLineH(e.nativeEvent.layout.height)} style={[s.sheet, s.small, { backgroundColor: t.sheet }]}>
@@ -186,9 +183,8 @@ export default function TripScreen() {
         </Pressable>
       ) : option ? (
         <View style={[s.sheet, { height: sheetH, backgroundColor: t.sheet }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Show less' : 'Show more'} onPress={() => setOpen(!open)} style={s.grab}>
-            <Icon name={open ? 'down' : 'up'} color={t.mut} />
-          </Pressable>
+          <Grip up={open ? null : { label: 'Show more', onPress: () => setOpen(true) }}
+            down={open ? { label: 'Show less', onPress: () => setOpen(false) } : compact && !seg ? { label: 'Full map', onPress: () => { setFull(true); setEditing(false); } } : null} />
           <ScrollView key={seg ? `s${focus}` : 'all'} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 14 }}>
             {seg ? <SegmentDetail seg={seg} alerts={trip.alerts} place={whereIs(seg, option.route.roads)} onBack={() => setFocus(null)} /> : (
               <>
@@ -464,8 +460,6 @@ const s = StyleSheet.create({
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, elevation: 12, boxShadow: '0 -4px 20px #0002' },
   small: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 16, paddingVertical: 10 },
   bar: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  corner: { position: 'absolute', right: 12 },
-  grab: { height: 48, alignItems: 'center', justifyContent: 'center' },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 60 },
   seg: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, minHeight: 60 },
   times: { borderRadius: 14, padding: 14, gap: 8 },

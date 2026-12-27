@@ -9,13 +9,16 @@ const SERVERS = ['https://overpass.private.coffee/api/interpreter', 'https://ove
 const HEADERS = { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'RoadTripWeatherApp/0.4' };
 const REST_SEC = 30;
 
-/** road: stations, rest areas, restrooms and exits. ev: fast chargers. */
-export type SearchKind = 'road' | 'ev';
+/** road: stations, rest areas, restrooms and exits. ev: fast chargers. food: places to eat. sights: attractions. */
+export type SearchKind = 'road' | 'ev' | 'food' | 'sights';
 
 const near = (type: string, meters: number, line: string, tag: string) => `${type}(around:${meters},${line})[${tag}];`;
 const wrap = (body: string) => `[out:json][timeout:50];(${body});out center tags qt;`;
 export function roadQuery(kind: SearchKind, points: LngLat[]): string {
   const line = points.map(([lng, lat]) => `${lat},${lng}`).join(',');
+  if (kind === 'food') return wrap(near('nwr', 800, line, 'amenity~"^(restaurant|fast_food|cafe)$"][name'));
+  if (kind === 'sights') return wrap(near('nwr', 8000, line, 'tourism~"^(attraction|museum|viewpoint|zoo|aquarium|theme_park)$"][name')
+    + near('nwr', 8000, line, 'historic~"^(fort|monument|ruins|archaeological_site|battlefield)$"][name'));
   return wrap(kind === 'ev'
     ? ['"socket:tesla_supercharger"', '"socket:nacs"', '"socket:type1_combo"', '"socket:chademo"'].map((s) => near('nwr', 3300, line, `amenity=charging_station][${s}`)).join('')
     : [near('nwr', 3300, line, 'amenity=fuel'), near('nwr', 1700, line, 'highway=rest_area'), near('nwr', 1700, line, 'highway=services'),

@@ -1,7 +1,7 @@
 import { distanceMi } from './geo';
 import type { LngLat } from './types';
 
-export type PlaceKind = 'fuel' | 'charge' | 'rest' | 'toilet' | 'stay' | 'exit';
+export type PlaceKind = 'fuel' | 'charge' | 'rest' | 'toilet' | 'stay' | 'food' | 'sight' | 'exit';
 /** Yes, no, or null when the map data doesn't say. A missing tag is never treated as "no". */
 export type Known = boolean | null;
 
@@ -23,6 +23,8 @@ export type FoundPlace = {
   toilets: Known;
   changing: Known;
   hours: string | null;
+  /** The kind of food or sight, such as "Mexican" or "Museum" */
+  type?: string | null;
 };
 
 type Brand = { name: string; is: RegExp; site: string | null; truck?: boolean; member?: boolean };
@@ -83,6 +85,15 @@ export const isMemberOnly = (p: FoundPlace) => !!BRANDS.find((b) => b.name === p
 const NOT_GAS = /\bamerigas|propane|ferrellgas|suburban gas|\bryder\b|\bpenske\b|clean energy|\bcng\b|\blpg\b|marina|aviation/i;
 const TRUCK_NAME = /truck ?(stop|plaza|center)|travel ?(center|centre|plaza|stop)|auto ?truck/i;
 
+const EATS: Record<string, string> = { restaurant: 'Restaurant', fast_food: 'Fast food', cafe: 'Caf\u00e9' };
+const SIGHTS: Record<string, string> = { attraction: 'Attraction', museum: 'Museum', viewpoint: 'Viewpoint', zoo: 'Zoo', aquarium: 'Aquarium', theme_park: 'Theme park' };
+const HISTORIC: Record<string, string> = { fort: 'Historic fort', monument: 'Monument', ruins: 'Ruins', archaeological_site: 'Archaeological site', battlefield: 'Battlefield' };
+/** "mexican;tex_mex" reads as "Mexican" */
+const cuisine = (v: string | undefined) => {
+  const first = v?.split(';')[0].replace(/_/g, ' ').trim().slice(0, 30);
+  return first ? first[0].toUpperCase() + first.slice(1) : null;
+};
+
 type Element = { type?: string; id?: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 
 const known = (v: string | undefined): Known => (v === undefined ? null : /^(no|none)$/.test(v) ? false : /^(unknown|)$/.test(v) ? null : true);
@@ -106,11 +117,18 @@ export function readPlace(e: Element): FoundPlace | null {
     : t.amenity === 'fuel' ? 'fuel'
     : services && (brand || TRUCK_NAME.test(words)) ? 'fuel'
     : services || t.highway === 'rest_area' ? 'rest'
-    : t.amenity === 'toilets' ? 'toilet' : null;
+    : t.amenity === 'toilets' ? 'toilet'
+    // Food and sights with no name can't be told apart in a list
+    : !t.name ? null
+    : EATS[t.amenity ?? ''] ? 'food'
+    : SIGHTS[t.tourism ?? ''] || HISTORIC[t.historic ?? ''] ? 'sight' : null;
   if (!kind || (kind === 'exit' && !t.ref) || (kind === 'fuel' && !brand && NOT_GAS.test(words))) return null;
+  const visit = kind === 'food' || kind === 'sight';
+  const type = kind === 'food' ? cuisine(t.cuisine) ?? EATS[t.amenity] : kind === 'sight' ? SIGHTS[t.tourism ?? ''] ?? HISTORIC[t.historic] : null;
   return {
+    ...(type ? { type } : null),
     id: `${(e.type ?? 'n')[0]}${e.id ?? `${lat},${lng}`}`,
-    kind, at: [Math.round(lng * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5], brand,
+    kind, at: [Math.round(lng * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5], brand: visit ? null : brand,
     name: (t.name ?? t.brand ?? '').trim().slice(0, 80),
     ref: kind === 'exit' ? t.ref.split(/[;,]/)[0].trim().slice(0, 8) : null,
     truckStop: kind === 'fuel' && (!!BRANDS.find((b) => b.name === brand)?.truck || TRUCK_NAME.test(words)),
@@ -124,13 +142,14 @@ export function readPlace(e: Element): FoundPlace | null {
   };
 }
 
-const RANK: Record<PlaceKind, number> = { rest: 3, fuel: 3, charge: 3, stay: 3, toilet: 1, exit: 0 };
+const RANK: Record<PlaceKind, number> = { rest: 3, fuel: 3, charge: 3, stay: 3, food: 3, sight: 3, toilet: 1, exit: 0 };
 const detail = (p: FoundPlace) => (p.brand ? 4 : 0) + (p.name ? 2 : 0) + (p.hours ? 1 : 0);
 
 /** How close two features must be to count as one place. null when they never merge. */
 function reach(a: FoundPlace, b: FoundPlace): number | null {
   if (a.kind === 'exit' || b.kind === 'exit' || a.kind === 'charge' || b.kind === 'charge') return null;
   if (a.kind === 'toilet' && b.kind === 'toilet') return 0.12;
+  if (a.kind === 'food' || a.kind === 'sight') return a.kind === b.kind && a.name === b.name ? (a.kind === 'food' ? 0.06 : 0.25) : null;
   if (b.kind === 'toilet') return a.kind === 'stay' ? null : a.kind === 'rest' ? 0.3 : 0.06;
   if (a.kind !== b.kind) return null;
   if (a.brand !== b.brand && a.brand && b.brand) return null;
@@ -176,7 +195,7 @@ export function mergePlaces(list: FoundPlace[]): FoundPlace[] {
   return out;
 }
 
-const GENERIC: Record<PlaceKind, string> = { fuel: 'Gas station', charge: 'Fast charger', rest: 'Rest Area', toilet: 'Public restroom', stay: 'Hotel', exit: 'Exit' };
+const GENERIC: Record<PlaceKind, string> = { fuel: 'Gas station', charge: 'Fast charger', rest: 'Rest Area', toilet: 'Public restroom', stay: 'Hotel', food: 'Place to eat', sight: 'Sight', exit: 'Exit' };
 export const placeName = (p: FoundPlace) => p.name || p.brand || GENERIC[p.kind];
 
 /** Reads a server answer. Throws nothing: odd rows are skipped. */

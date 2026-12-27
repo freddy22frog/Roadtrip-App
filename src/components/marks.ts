@@ -2,10 +2,10 @@ import { distanceMi } from '../domain/geo';
 import { type FoundPlace, placeName } from '../domain/places';
 import type { LngLat } from '../domain/types';
 
-export type MarkIcon = 'fuel' | 'stay' | 'rest' | 'potty';
+export type MarkIcon = 'fuel' | 'stay' | 'rest' | 'potty' | 'food' | 'sight';
 export type Mark = { key: string; at: LngLat; on: boolean; name: string; icon: MarkIcon };
 
-export const placeIcon = (p: FoundPlace): MarkIcon => (p.kind === 'stay' || p.kind === 'rest' ? p.kind : p.kind === 'toilet' ? 'potty' : 'fuel');
+export const placeIcon = (p: FoundPlace): MarkIcon => (p.kind === 'stay' || p.kind === 'rest' || p.kind === 'food' || p.kind === 'sight' ? p.kind : p.kind === 'toilet' ? 'potty' : 'fuel');
 export const markOf = (key: string, place: FoundPlace, picked: string | null): Mark => ({ key, at: place.at, on: key === picked, name: placeName(place), icon: placeIcon(place) });
 
 /** The chosen place is drawn on its own, so it never disappears into a numbered dot. */

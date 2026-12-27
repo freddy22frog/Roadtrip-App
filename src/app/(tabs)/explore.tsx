@@ -9,13 +9,13 @@ import { Rates } from '../../components/explore/Rates';
 import { Sheet } from '../../components/Sheet';
 import { markOf, placeIcon } from '../../components/marks';
 import { TripMap } from '../../components/TripMap';
-import { Btn, Chip, Icon, IconBtn, Notice, Txt } from '../../components/ui';
+import { Btn, Chip, Grip, Icon, IconBtn, Notice, Tab, Txt } from '../../components/ui';
 import type { Along } from '../../domain/corridor';
 import { areaPrice, gradeFor, GRADES } from '../../domain/fuelAreas';
 import { filterText } from '../../domain/filters';
 import { pointAt } from '../../domain/geo';
 import { hoursText } from '../../domain/hours';
-import { livePrice } from '../../domain/links';
+import { googleSearch, livePrice } from '../../domain/links';
 import { brandInfo, type FoundPlace, isMemberOnly, placeName } from '../../domain/places';
 import { restroomsAhead } from '../../domain/restrooms';
 import { atHour, clock, dayNumber, dayText, duration, weekday } from '../../domain/time';
@@ -31,9 +31,10 @@ import { explain } from '../../services/http';
 import { useTheme } from '../../theme';
 import { type Option, useTrip } from '../../trip';
 
-const TABS = [['fuel', 'Fuel', 'fuel'], ['stay', 'Stay', 'stay'], ['rest', 'Rest Areas', 'rest']] as const;
-type Tab = (typeof TABS)[number][0];
-const STOP_MIN = { fuel: 10, charge: 30, rest: 15, toilet: 10, stay: 600, exit: 0 } as const;
+const TABS = [['fuel', 'Fuel', 'fuel'], ['stay', 'Stay', 'stay'], ['food', 'Food', 'food'], ['sights', 'Sights', 'sight'], ['rest', 'Rest Areas', 'rest']] as const;
+type TabKey = (typeof TABS)[number][0];
+const STOP_MIN = { fuel: 10, charge: 30, rest: 15, toilet: 10, stay: 600, food: 45, sight: 30, exit: 0 } as const;
+const stopMin = (p: FoundPlace) => (p.type === 'Museum' || p.type === 'Zoo' || p.type === 'Aquarium' || p.type === 'Theme park' ? 60 : p.type === 'Viewpoint' ? 20 : STOP_MIN[p.kind]);
 const OVERNIGHT_MIN = 300;
 const PER_GROUP = 3;
 
@@ -55,7 +56,7 @@ export default function Explore() {
   const focused = useIsFocused();
   const trip = useTrip();
   const [choices, choose] = useChoices();
-  const [tab, setTab] = useState<Tab>('fuel');
+  const [tab, setTab] = useState<TabKey>('fuel');
   const [picked, setPicked] = useState<string | null>(null);
   /** Counts dots tapped on the map. 0 when the place was picked from the list. */
   const [tapped, setTapped] = useState(0);
@@ -82,7 +83,9 @@ export default function Explore() {
   const settled = focused && !trip.loading && !!option;
   const road = useRoadPlaces(option, 'road', position.mi, settled);
   const chargers = useRoadPlaces(option, 'ev', position.mi, settled && ev && tab === 'fuel');
-  const source = ev && tab === 'fuel' ? chargers : road;
+  const food = useRoadPlaces(option, 'food', position.mi, settled && tab === 'food', road.exits);
+  const sights = useRoadPlaces(option, 'sights', position.mi, settled && tab === 'sights', road.exits);
+  const source = tab === 'food' ? food : tab === 'sights' ? sights : ev && tab === 'fuel' ? chargers : road;
   const { towns, first } = useTowns(trip, option, road.match);
   const town = towns.find((x) => x.id === townPick) ?? first;
   const stay = useHotels(town, road.match, settled && tab === 'stay');
@@ -97,6 +100,8 @@ export default function Explore() {
     if (tab === 'stay') return [];
     const ahead = source.all.filter((x) => x.mi > position.mi - 0.5);
     if (tab === 'rest') return ahead.filter((x) => x.place.kind === 'rest' || x.place.kind === 'toilet');
+    if (tab === 'food') return ahead.filter((x) => x.place.kind === 'food');
+    if (tab === 'sights') return ahead.filter((x) => x.place.kind === 'sight');
     if (ev) return ahead.filter((x) => x.place.kind === 'charge');
     return ahead.filter(({ place: p }) => p.kind === 'fuel' && (!isMemberOnly(p) || choices.members.includes(p.brand!))
       && (!choices.truckStops || p.truckStop) && (!choices.onlyStars || choices.stars.includes(p.brand ?? '')) && (!large || (p.truckStop && p.trucks !== false) || p.trucks === true)
@@ -153,7 +158,7 @@ export default function Explore() {
   const toggleStop = (x: { place: FoundPlace; mi: number }) => {
     const name = placeName(x.place);
     if (isStop(x.place.at)) change(stops.filter((y) => !samePoint(y.place, x.place.at)), `${name} removed.`);
-    else change(withStop(option, stops, x.place, x.mi, STOP_MIN[x.place.kind]), `${name} added.`);
+    else change(withStop(option, stops, x.place, x.mi, stopMin(x.place)), `${name} added.`);
   };
   const night = town ? bedtime(timeAt(timeline, Math.max(0, town.mi - 0.2)), zone(town.mi)) : null;
   const stayHere = (h: Hotel) => {
@@ -173,7 +178,7 @@ export default function Explore() {
   const openPotty = () => { setSheet('potty'); if (position.how !== 'gps') void locate(); };
 
   const count = tab === 'stay' ? hotels.length : visible.length;
-  const noun = tab === 'stay' ? ['place to stay', 'places to stay'] : tab === 'rest' ? ['rest stop ahead', 'rest stops ahead'] : ev ? ['fast charger ahead', 'fast chargers ahead'] : ['station ahead', 'stations ahead'];
+  const noun = tab === 'stay' ? ['place to stay', 'places to stay'] : tab === 'food' ? ['place to eat ahead', 'places to eat ahead'] : tab === 'sights' ? ['sight ahead', 'sights ahead'] : tab === 'rest' ? ['rest stop ahead', 'rest stops ahead'] : ev ? ['fast charger ahead', 'fast chargers ahead'] : ['station ahead', 'stations ahead'];
   const countText = tab === 'stay' && stay.loading ? 'Looking for hotels' : tab !== 'stay' && !source.ready ? 'Opening saved places' : `${count} ${noun[count === 1 ? 0 : 1]}${tab !== 'stay' && missing.length ? ' so far' : ''}`;
   const end = `Arrive ${days ? `${weekday(timeline.arrive, zone(option.route.miles))} ` : ''}${clock(timeline.arrive, zone(option.route.miles))}`;
   const starsEmpty = tab === 'fuel' && choices.onlyStars && !choices.stars.length;
@@ -254,7 +259,7 @@ export default function Explore() {
     const far = tab === 'fuel' && left !== null && pastRange(x.mi, position.mi, left, range, fillUps);
     return (
       <>
-        <PlaceRow icon={placeIcon(p)} title={placeName(p)} sub={miles(x.off)} note={far ? `Past your range on this ${ev ? 'charge' : 'tank'}` : null}
+        <PlaceRow icon={placeIcon(p)} title={placeName(p)} sub={p.type ? `${p.type}, ${miles(x.off)}` : miles(x.off)} note={far ? `Past your range on this ${ev ? 'charge' : 'tank'}` : null}
           piece={pieceAt(timeline, x.mi)} eta={eta} zone={z} days={days} on={isStop(p.at)} star={!!p.brand && choices.stars.includes(p.brand)} expanded={open} selected={x.key === picked} onPress={onPress} />
         {open ? <Details x={x} eta={eta} zone={z} option={option} on={isStop(p.at)} diesel={grade === 'diesel' && !ev} busy={trip.loading} onStop={() => toggleStop(x)} onNav={() => setNav({ name: placeName(p), at: p.at })} go={go} /> : null}
       </>
@@ -299,11 +304,11 @@ export default function Explore() {
             <Txt size={14} weight={600} color={t.act}>Change</Txt>
           </Pressable>
         ) : full ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.pill, { top: inset.top + 12, backgroundColor: t.sheet }]}><Txt size={15} weight={600}>{countText}</Txt></View> : null}
-        <View style={[s.corner, { top: inset.top + 8 }]}><IconBtn name={full ? 'shrink' : 'expand'} label={full ? 'Show list' : 'Full map'} onPress={resize} /></View>
         {full && topCard ? <ScrollView style={s.over} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>{topCard}</ScrollView> : null}
       </View>
-      <View accessibilityRole="tablist" style={[s.chips, { padding: 12, paddingHorizontal: 16, paddingBottom: 8 }]}>
-        {TABS.map(([k, l, icon]) => <Chip key={k} role="tab" grow={k !== 'rest'} icon={icon} label={l} on={k === tab} onPress={() => { setTab(k); pickRow(null); }} />)}
+      <Grip up={full ? { label: 'Show list', onPress: resize } : null} down={full ? null : { label: 'Full map', onPress: resize }} />
+      <View accessibilityRole="tablist" style={s.tabs}>
+        {TABS.map(([k, l, icon]) => <Tab key={k} icon={icon} label={l} on={k === tab} onPress={() => { setTab(k); pickRow(null); }} />)}
       </View>
       {done ? <DoneNote done={done} loading={trip.loading} error={trip.error} route={trip.options[trip.index]?.route.name} end={end} noWeather={noWeather} onUndo={() => { trip.setStops(done.before); setDone(null); }} onClose={() => setDone(null)} /> : null}
       <View style={full ? { height: 0, overflow: 'hidden' } : { flex: 1 }} onLayout={(e) => { if (!full) setListH(e.nativeEvent.layout.height); }} importantForAccessibility={full ? 'no-hide-descendants' : 'auto'} aria-hidden={full}>
@@ -409,7 +414,7 @@ function Details({ x, eta, zone, option, on, diesel, busy, onStop, onNav, go }: 
     return () => { clearTimeout(timer); ctl.abort(); };
   }, [route, x.mi, lng, lat, on]);
   const town = townNear(p.at, 15);
-  const wait = STOP_MIN[p.kind];
+  const wait = stopMin(p);
   const has = [p.trucks || p.truckStop ? 'truck access' : '', p.truckDiesel ? 'truck diesel' : p.diesel ? 'diesel' : '', p.showers ? 'showers' : '', p.toilets ? 'restrooms' : '', p.changing ? 'changing table' : ''].filter(Boolean).join(', ');
   const unknown = [p.kind === 'fuel' && !p.trucks && !p.truckStop && p.trucks === null ? 'Truck access not listed.' : '', diesel && p.diesel === null && !p.truckDiesel ? 'Diesel not listed.' : '', p.kind === 'rest' && p.toilets === null ? 'Restrooms not listed. It may only be a parking area.' : '', p.kind === 'rest' && p.toilets === false ? 'No restrooms.' : ''].filter(Boolean).join(' ');
   const brand = brandInfo(p.brand);
@@ -421,6 +426,7 @@ function Details({ x, eta, zone, option, on, diesel, busy, onStop, onNav, go }: 
       <View style={[s.chips, { flexWrap: 'wrap' }]}>
         {p.kind === 'fuel' ? <Btn quiet icon="open" label="Live price" style={s.half} onPress={() => go(livePrice(placeName(p), town, regionAt(p.at), p.at))} /> : null}
         <Btn quiet label="Navigate" style={s.half} onPress={onNav} />
+        {p.kind === 'food' || p.kind === 'sight' ? <Btn quiet icon="open" label="Reviews" style={s.half} onPress={() => go(googleSearch([placeName(p), town, regionAt(p.at)].filter(Boolean).join(', ')))} /> : null}
         {brand?.site ? <Btn quiet icon="open" label={`${brand.name} site`} style={s.half} onPress={() => go(brand.site!)} /> : null}
       </View>
     </View>
@@ -452,9 +458,9 @@ const s = StyleSheet.create({
   area: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginTop: 10 },
   card: { borderBottomWidth: 1, paddingVertical: 8 },
   chosen: { borderWidth: 2, borderBottomWidth: 2, borderRadius: 14, paddingHorizontal: 10, marginVertical: 6 },
-  corner: { position: 'absolute', right: 12 },
+  tabs: { flexDirection: 'row', gap: 4, paddingHorizontal: 10, paddingBottom: 8 },
   pill: { position: 'absolute', left: 12, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, elevation: 3, boxShadow: '0 1px 6px #0003' },
-  townPill: { right: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 5 },
+  townPill: { right: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 5 },
   over: { position: 'absolute', left: 12, right: 12, bottom: 8, maxHeight: '62%', borderRadius: 14 },
   foot: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1 },
 });

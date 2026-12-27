@@ -1,6 +1,6 @@
 # Road Trip
 
-Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.4.3.
+Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.0.
 
 ## Works now
 - Route between US or Canadian towns, with alternates, on a real map
@@ -11,14 +11,14 @@ Android app that colors a route by the weather forecast at the time you'd reach 
 - **Share road trip:** sends one trip as a file, with its route, vehicle and latest forecast. The other phone needs this app. Tapping the file, or **My trips > Open a shared trip**, shows a preview first
 - **Settings > Backup and restore:** a file with all trips and vehicles, saved to a folder or sent to an app. Restoring adds trips and never deletes any
 - **Send to Maps/Waze:** opens the whole trip in Google Maps, or the next stop in Waze. Those apps do the turn-by-turn directions and choose their own roads
-- **Explore tab:** gas by exit, hotels near towns you'd reach, rest areas and the next restrooms, each with your arrival time and the forecast then. Any of them can be added as a stop. Tapping a dot on the map shows what it is, with buttons to add it or get directions
-- **More map:** the trip card folds to one line once there's a route, and both tabs have a full map button
+- **Explore tab:** gas by exit, hotels near towns you'd reach, places to eat, sights, rest areas and the next restrooms, each with your arrival time and the forecast then. Any of them can be added as a stop. Tapping a dot on the map shows what it is, with buttons to add it or get directions
+- **More map:** the trip card folds to one line once there's a route, and an arrow on the bottom panel of each tab shrinks it for a full map
 - Average fuel prices by area from the US Energy Information Administration, with a free key. No free service gives each station's own price, so **Live price** opens a map search
 - **Check rates:** opens Airbnb, Vrbo, Google Hotels or the hotel's site with the town, and dates and guests where the site accepts them
-- **Settings:** default vehicle, gas brands and memberships, travelers, day/night display, service keys, backup, risk colors, data sources and connection tests
+- **Settings:** default vehicle, gas brands and memberships, travelers, day/night display, service keys, backup, risk colors, data sources, connection tests and the app version
 
 ## Not in this version
-Google sign-in and sync (planned for v2), the departure chart, food, sights and detours in Explore (next), offline map background, PDF and 511. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop. Alerts don't cover Canada. Shared trips are copies, so send the file again after changes.
+Google sign-in and sync (planned for v2), the departure chart, kids' breaks and detours in Explore (next), offline map background, PDF and 511. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop. Alerts don't cover Canada. Shared trips are copies, so send the file again after changes.
 
 ## Build on Windows
 1. Install Node 22, JDK 17 and Android Studio (with an Android SDK).

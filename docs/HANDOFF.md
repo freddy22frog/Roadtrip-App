@@ -1,42 +1,25 @@
-# Handoff: Road Trip, from 0.4.3 to 0.5.0
+# Handoff: Road Trip 0.5.0
 
 Written December 27, 2026. Read this first, then only the files you need. Update it when you finish a version.
 
 ## Where things stand
-Android weather and road trip app, built with Expo SDK 58, React Native 0.88 and TypeScript. No server of its own: the phone calls free public services. **0.4.3 is finished**, on `main` and on the owner's phone. **0.5.0 hasn't been started.** iOS is postponed.
+Android weather and road trip app, built with Expo SDK 58, React Native 0.88 and TypeScript. No server of its own: the phone calls free public services. The owner tested **0.4.3** on the phone and said it seemed to work fine. **0.5.0 is in progress**: Food and Sights are built, Kids' breaks and Detours are left for later sessions. iOS is postponed.
 
 The [README](../README.md) lists every feature and the code layout. [AGENTS.md](../AGENTS.md) has the Expo rules.
 
-## What 0.5.0 is
-Four additions to Explore. The approved mockup is [04-explore.html](mockups/04-explore.html), which uses sample data. It's older than the current screens, so where they differ, follow the app.
+## Still to check for Food and Sights
+- **No real search has succeeded.** On December 27, 2026 one map server asked this cloud to wait about 20 hours and the other reset the connection. The strip widths (food 800 m, sights 8 km) and the tag lists are untested, and `tests/fixtures/overpass-sample-visits.json` is made up. Try one real search, later and only once, before trusting them. If food is too heavy in cities, search by town the way Stay does.
+- On the phone: the new map icons, and both lists loading from the live servers.
+
+## What's left of 0.5.0
+Approved mockup: [04-explore.html](mockups/04-explore.html), with sample data. It's older than the app, so where they differ, follow the app.
 
 | Part | What the owner approved |
 |---|---|
-| **Food** | Places to eat along the route, in driving order, with arrival time and weather there |
-| **Sights** | Attractions a little out of the way, same list style |
 | **Kids' breaks** | A "Kids aboard" switch in the Potty Break sheet: "Plan breaks before anyone gets desperate". Longest time between breaks is 60, 90 or 120 min, starting at 90. It adds stops, gas stations first, and says when a stretch has no restroom within the limit. If current stops already cover it, it says so |
 | **Detours** | Scenic roads that leave the route and rejoin it. Compares time, miles and risk with the main road, then "Take this detour" or "Remove detour". Marks roads that usually close in winter |
 
-**Suggested order: Food and Sights, then Kids' breaks, then Detours.** Each can be tested by itself. Detours carry the most risk, because no data source has been chosen or tested.
-
-### Before writing code
-1. Show the owner a short plan and wait for approval. Send a mockup too if a screen changes a lot.
-2. Ask how testing 0.4.3 on the phone went. Nobody has confirmed these yet, and Food and Sights depend on the last one:
-   - town names, dot icons and numbers on the map
-   - "Use my location" with real GPS
-   - gas, hotels and rest areas loading from the live map servers
-
-### How to build it
-These are suggestions from reading the code, not decisions.
-
-**Food and Sights**
-- **Add a new search kind.** Don't add tags to the existing `road` search. Finished searches are saved by kind and count as done for 60 days, so roads already searched would never show food. Extend `SearchKind` and `roadQuery` in `src/services/overpass.ts`, and call `useRoadPlaces` from `src/explore.tsx` only while that tab is open, the way chargers do.
-- New `PlaceKind`s also need entries in `LIMIT` (`corridor.ts`), `RANK`, `GENERIC`, `readPlace` and `reach` (`places.ts`), `OFF_LIMIT` (`restrooms.ts`), `STOP_MIN` (`explore.tsx`) and `placeIcon` (`marks.ts`). The type checker finds most of them.
-- Exits come only from the `road` search. Pass those along if the new lists are to be grouped by exit.
-- Food is dense in cities. Start with a narrow strip around the road and check the size of one real answer before settling on it. Searching by town, as Stay does (`stayQuery`, `useHotels`), is the fallback.
-- The mockup used 45 minutes for food and 20 to 60 for sights as stop lengths.
-- Fuel, Stay and Rest Areas already fill a 360-wide screen. Five tabs need to scroll sideways or lose their icons.
-- New map icons: add the shape to `ICONS` in `src/components/ui.tsx`, then run `node tools/map-icon.js name`.
+Show the owner a short plan and wait for approval before writing code.
 
 **Kids' breaks**
 - Restrooms ahead come from `restroomsAhead` in `src/domain/restrooms.ts`. Driving time between two miles is `driveSec` in `src/explore.tsx`.
@@ -56,6 +39,8 @@ These are suggestions from reading the code, not decisions.
 - Navigation is handed to Google Maps or Waze.
 - Settings that rarely change go in the Settings menu. Keep screens uncluttered and the map large.
 - On screen it's "Rest Areas" and "Potty Break", with capitals.
+- Keep the app clean and easy to find your way around. Panels are made bigger or smaller with the arrows on their top edge (`Grip` in `ui.tsx`), not with buttons floating on the map.
+- The version number shows at the bottom of Settings.
 - Say what isn't known: "not listed", never "no", "closed" or zero.
 - Later: **M4** departure sliders, best time to leave and traffic. **M5** offline maps, PDF and 511 links. **v2** sign-in, elevation, radar and live hotel rates.
 
@@ -81,7 +66,7 @@ While building, run only the checks your change touches. Run them all once befor
 | `fullexp`, `fulltrip` | Folding card and full map. `DARK=1` for night |
 | `settings`, `share` | Settings menu, sharing, backup |
 
-- They use made-up service answers from `tools/checks/common.js` and `tests/fixtures`, so they never use up the free servers. The place answers there are Denver to Laramie, with only fuel, restrooms, exits and hotels. Record food and sights once from a real search and save them as a new fixture. The stand-in server treats any search containing `tourism` as hotels, so Sights needs its own case.
+- They use made-up service answers from `tools/checks/common.js` and `tests/fixtures`, so they never use up the free servers. The place answers there are Denver to Laramie, with fuel, restrooms, exits and hotels. Food and sights are a few made-up places (see above).
 - Screenshots are saved as `/tmp/roadtrip-checks/app-*.png`. Look at the ones for screens you changed.
 - Old tabs stay in the page behind the current one. If a check finds two buttons with the same name, use `.last()` or an exact name.
 
