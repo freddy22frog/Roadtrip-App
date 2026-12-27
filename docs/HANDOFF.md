@@ -11,6 +11,11 @@ The [README](../README.md) lists every feature and the code layout. [AGENTS.md](
 - **No real search has succeeded.** On December 27, 2026 one map server asked this cloud to wait about 20 hours and the other reset the connection. The strip widths (food 800 m, sights 8 km) and the tag lists are untested, and `tests/fixtures/overpass-sample-visits.json` is made up. Try one real search, later and only once, before trusting them. If food is too heavy in cities, search by town the way Stay does.
 - On the phone: the new map icons, and both lists loading from the live servers.
 
+## 0.5.1 and waiting plans
+0.5.1 fills the search in **Check rates** for Hilton, Marriott and IHG. None of those addresses has been opened from here. IHG counts months from 0. Hyatt, Best Western, Choice, Wyndham, Motel 6, Red Roof and Drury still open the home page: ask the owner to copy the address bar after a search on each, and build from that.
+
+Two plans await the owner's answer: [road conditions](plans/road-conditions.md) and [weather and traffic](plans/weather-and-traffic.md).
+
 ## What's left of 0.5.0
 Approved mockup: [04-explore.html](mockups/04-explore.html), with sample data. It's older than the app, so where they differ, follow the app.
 

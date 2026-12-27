@@ -1,6 +1,6 @@
 # Road Trip
 
-Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.0.
+Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.1.
 
 ## Works now
 - Route between US or Canadian towns, with alternates, on a real map

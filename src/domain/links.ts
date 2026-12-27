@@ -23,7 +23,7 @@ export type Stay = {
   nights: number;
   adults: number;
   children: number;
-  hotel?: { name: string; brand: string | null } | null;
+  hotel?: { name: string; brand: string | null; code?: string } | null;
 };
 export type RateLink = { name: string; note: string; url: string };
 
@@ -45,8 +45,33 @@ export function rateLinks(s: Stay): RateLink[] {
       url: `https://www.google.com/travel/search?q=${q(`${s.hotel ? s.hotel.name : 'hotels'} in ${s.town}, ${s.region}`)}` },
   ];
   const brand = brandInfo(s.hotel?.brand ?? null);
-  if (brand?.site) out.push({ name: brand.name, note: 'Enter the town and dates there', url: brand.site });
+  if (brand?.site) out.push(chainLink(s, brand.name, brand.site, from, to));
   return out;
+}
+
+/** The chain's own site, with the search filled in for the chains whose addresses are known */
+function chainLink(s: Stay, name: string, site: string, from: string, to: string): RateLink {
+  const country = STATE_NAMES[s.region]?.canada ? 'CA' : 'US';
+  const where = `${s.town}, ${s.region}`;
+  if (name === 'Hilton') {
+    const guests = `room1NumAdults=${s.adults}${s.children ? `&room1NumChildren=${s.children}` : ''}`;
+    const dates = `arrivalDate=${from}&departureDate=${to}`;
+    return s.hotel?.code
+      ? { name, note: 'This hotel, dates and guests filled in', url: `https://www.hilton.com/en/book/reservation/rooms/?ctyhocn=${q(s.hotel.code)}&${dates}&${guests}` }
+      : { name, note: 'Should open a town search with your dates. Check them there', url: `https://www.hilton.com/en/search/?query=${q(where)}&${dates}&numRooms=1&${guests}` };
+  }
+  if (name === 'Marriott') {
+    const day = (iso: string) => q(`${iso.slice(5, 7)}/${iso.slice(8)}/${iso.slice(0, 4)}`);
+    return { name, note: `Should fill in the town, dates and adults${s.children ? '. Add the children there' : ''}`,
+      url: `https://www.marriott.com/search/findHotels.mi?destinationAddress.city=${q(s.town)}&destinationAddress.stateProvince=${q(s.region)}&destinationAddress.country=${country}&fromDate=${day(from)}&toDate=${day(to)}&roomCount=1&numAdultsPerRoom=${s.adults}` };
+  }
+  if (name === 'IHG') {
+    // IHG counts months from 0, so September is 08
+    const month = (iso: string) => `${String(Number(iso.slice(5, 7)) - 1).padStart(2, '0')}${iso.slice(0, 4)}`;
+    return { name, note: 'Town, dates and guests filled in',
+      url: `https://www.ihg.com/hotels/us/en/find-hotels/hotel-search?qDest=${q(`${where}, ${country === 'CA' ? 'Canada' : 'United States'}`)}&qCiD=${Number(from.slice(8))}&qCiMy=${month(from)}&qCoD=${Number(to.slice(8))}&qCoMy=${month(to)}&qRms=1&qAdlt=${s.adults}&qChld=${s.children}` };
+  }
+  return { name, note: 'Opens their home page. Enter the town and dates there', url: site };
 }
 
 /** Google's limit on stops between the start and end of one link */

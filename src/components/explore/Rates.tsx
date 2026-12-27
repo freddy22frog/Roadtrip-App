@@ -20,7 +20,7 @@ export function Rates({ town, hotel, night, arrive, zone, today, choices, onChan
   const [nights, setNights] = useState(1);
   const { adults, children } = choices;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const links = rateLinks({ town: town.name, region: town.region, at: town.at, checkIn, nights, adults, children, hotel: hotel && { name: placeName(hotel), brand: hotel.brand } });
+  const links = rateLinks({ town: town.name, region: town.region, at: town.at, checkIn, nights, adults, children, hotel: hotel && { name: placeName(hotel), brand: hotel.brand, code: hotel.code } });
   return (
     <Sheet title="Check rates" onClose={onClose}>
       <Txt muted>{`${hotel ? `${placeName(hotel)}, ` : ''}${town.name}, ${town.region}`}</Txt>

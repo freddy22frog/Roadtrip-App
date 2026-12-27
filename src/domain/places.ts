@@ -25,6 +25,8 @@ export type FoundPlace = {
   hours: string | null;
   /** The kind of food or sight, such as "Mexican" or "Museum" */
   type?: string | null;
+  /** The chain's own code for a hotel, when its web address in the map data has one */
+  code?: string;
 };
 
 type Brand = { name: string; is: RegExp; site: string | null; truck?: boolean; member?: boolean };
@@ -94,6 +96,15 @@ const cuisine = (v: string | undefined) => {
   return first ? first[0].toUpperCase() + first.slice(1) : null;
 };
 
+/** Hilton's code for one hotel, from addresses such as hilton.com/en/hotels/rksrshx-hampton-inn/ */
+export const hiltonCode = (url: string | undefined) => {
+  const path = url?.match(/hilton\.com\/(?:[a-z]{2}\/)?hotels\/([^?#]+)/i)?.[1];
+  if (!path) return null;
+  // Newer addresses start with the code; older ones end the hotel's name with it
+  const code = path.match(/^([a-z]{5,7})-/i)?.[1] ?? path.match(/-([A-Z]{5,7})(?:\/|$)/)?.[1];
+  return code?.toUpperCase() ?? null;
+};
+
 type Element = { type?: string; id?: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 
 const known = (v: string | undefined): Known => (v === undefined ? null : /^(no|none)$/.test(v) ? false : /^(unknown|)$/.test(v) ? null : true);
@@ -125,7 +136,9 @@ export function readPlace(e: Element): FoundPlace | null {
   if (!kind || (kind === 'exit' && !t.ref) || (kind === 'fuel' && !brand && NOT_GAS.test(words))) return null;
   const visit = kind === 'food' || kind === 'sight';
   const type = kind === 'food' ? cuisine(t.cuisine) ?? EATS[t.amenity] : kind === 'sight' ? SIGHTS[t.tourism ?? ''] ?? HISTORIC[t.historic] : null;
+  const code = hotel && brand === 'Hilton' ? hiltonCode(t.website ?? t['contact:website']) : null;
   return {
+    ...(code ? { code } : null),
     ...(type ? { type } : null),
     id: `${(e.type ?? 'n')[0]}${e.id ?? `${lat},${lng}`}`,
     kind, at: [Math.round(lng * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5], brand: visit ? null : brand,

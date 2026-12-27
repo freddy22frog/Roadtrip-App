@@ -191,6 +191,24 @@ describe('links', () => {
     expect([air.searchParams.get('checkin'), air.searchParams.get('checkout'), air.searchParams.get('adults'), air.searchParams.get('children')]).toEqual(['2026-12-31', '2027-01-01', '2', '1']);
     expect(new URL(links[1].url).searchParams.get('startDate')).toBe('2026-12-31');
   });
+
+  const stay = (brand: string, code?: string) => rateLinks({ town: 'Rock Springs', region: 'WY', at: [-109.2, 41.59], checkIn: dayNumber(fromWall({ y: 2026, mo: 12, d: 31, h: 18, mi: 0 }, Z), Z), nights: 2, adults: 2, children: 1, hotel: { name: 'A hotel', brand, code } }).at(-1)!;
+  const params = (url: string) => Object.fromEntries(new URL(url).searchParams);
+  it('carries the search to Hilton, Marriott and IHG', () => {
+    expect(params(stay('Hilton').url)).toMatchObject({ query: 'Rock Springs, WY', arrivalDate: '2026-12-31', departureDate: '2027-01-02', room1NumAdults: '2', room1NumChildren: '1' });
+    expect(params(stay('Hilton', 'RKSRSHX').url)).toMatchObject({ ctyhocn: 'RKSRSHX', arrivalDate: '2026-12-31' });
+    expect(params(stay('Marriott').url)).toMatchObject({ 'destinationAddress.city': 'Rock Springs', fromDate: '12/31/2026', toDate: '01/02/2027', numAdultsPerRoom: '2' });
+    // December is month 11 to IHG, and January is 00
+    expect(params(stay('IHG').url)).toMatchObject({ qCiD: '31', qCiMy: '112026', qCoD: '2', qCoMy: '002027', qAdlt: '2', qChld: '1' });
+    expect(stay('Wyndham').url).toBe('https://www.wyndhamhotels.com/');
+  });
+  it('reads a Hilton hotel code from its web address', () => {
+    const hotel = (website: string) => readPlace({ type: 'node', id: 1, lat: 41.6, lon: -109.2, tags: { tourism: 'hotel', name: 'Hampton Inn', website } })!.code;
+    expect(hotel('https://www.hilton.com/en/hotels/rksrshx-hampton-inn-rock-springs/')).toBe('RKSRSHX');
+    expect(hotel('https://www.hilton.com/en/hotels/wyoming/hampton-inn-rock-springs-RKSHPHX/index.html')).toBe('RKSHPHX');
+    expect(hotel('https://www.hilton.com/en/hotels/')).toBeUndefined();
+    expect(hotel('https://example.com/hotel')).toBeUndefined();
+  });
 });
 
 describe('map data server', () => {
