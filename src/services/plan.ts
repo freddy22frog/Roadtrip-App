@@ -10,6 +10,9 @@ export function daysNeeded(now: number, depart: number, driveSec: number, stopSe
   return Math.min(MAX_DAYS, Math.max(2, Math.ceil((depart + driveSec * 1.7 + stopSec - now) / 86400) + 2));
 }
 
+/** Enough to compare departures on the next few days without asking again */
+const MIN_DAYS = 5;
+
 export async function fetchPlan(places: Place[], depart: number, stopSec: number, now: number, signal?: AbortSignal): Promise<PlannedRoute[]> {
   const routes = await getRoutes(places, signal);
   return fetchWeather(routes, depart, stopSec, now, signal);
@@ -21,7 +24,7 @@ export async function fetchWeather(routes: Route[], depart: number, stopSec: num
   for (const route of routes) {
     const at = planPieces(route).map((p) => p.at);
     try {
-      out.push({ route, forecasts: await getForecasts(at, daysNeeded(now, depart, route.seconds, stopSec), signal), weatherError: null });
+      out.push({ route, forecasts: await getForecasts(at, Math.max(MIN_DAYS, daysNeeded(now, depart, route.seconds, stopSec)), signal), weatherError: null });
     } catch (weatherError) {
       out.push({ route, forecasts: at.map(() => null), weatherError });
     }

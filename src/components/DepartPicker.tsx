@@ -1,12 +1,18 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { addDays, clock, dayNumber, monthDay, nextHalfHour, weekday, zoneName } from '../domain/time';
+import { bestDeparture, type Departure, dayTimes, rateDeparture } from '../domain/departure';
+import { addDays, clock, dayNumber, duration, hourOf, monthDay, nextHalfHour, weekday, zoneName } from '../domain/time';
+import type { Timeline } from '../domain/types';
 import { useTheme } from '../theme';
-import { Btn, IconBtn, Txt } from './ui';
+import { TimeSlider } from './TimeSlider';
+import { Btn, IconBtn, levelName, RiskIcon, Txt } from './ui';
 
-export function DepartPicker({ value, timeZone, onDone, onClose }: {
+export function DepartPicker({ value, timeZone, leaving, arriveZone = timeZone, onDone, onClose }: {
   value: number; timeZone: string; onDone: (t: number) => void; onClose: () => void;
+  /** Works out the drive leaving at another time, once there's a route and forecast */
+  leaving?: (at: number) => Timeline;
+  arriveZone?: string;
 }) {
   const t = useTheme();
   const inset = useSafeAreaInsets();
@@ -15,6 +21,20 @@ export function DepartPicker({ value, timeZone, onDone, onClose }: {
   const today = dayNumber(first, timeZone);
   const picked = dayNumber(when, timeZone) - today;
   const shift = (sec: number) => setWhen((w) => Math.max(first, w + sec));
+  // The day's times only change when the day does
+  const day = dayNumber(when, timeZone);
+  const times = useMemo(() => dayTimes(first, Math.max(first, addDays(first, day - today, timeZone)), timeZone), [first, day, today, timeZone]);
+  const rated = useMemo(() => (leaving ? times.map((x) => rateDeparture(leaving(x))) : null), [times, leaving]);
+  const index = Math.max(0, times.findLastIndex((x) => x <= when));
+  const mine = useMemo(() => (leaving ? rateDeparture(leaving(when)) : null), [leaving, when]);
+  const best = useMemo(() => (rated ? bestDeparture(rated, (x) => hourOf(x, timeZone)) : null), [rated, timeZone]);
+  const nudge = (by: number, label: string, says: string) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={says} onPress={() => shift(by)}
+      style={({ pressed }) => [s.step, { backgroundColor: t.raise, borderColor: t.line, opacity: pressed ? 0.7 : 1 }]}>
+      <Txt weight={700} size={16}>{label}</Txt>
+    </Pressable>
+  );
+  const sums = (d: Departure) => `${d.worst ? `${levelName(d.worst)} risk` : 'No hazards'}, ${d.weatherSec < 60 ? 'no weather delay' : `weather adds ${duration(d.weatherSec)}`}`;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
@@ -38,19 +58,41 @@ export function DepartPicker({ value, timeZone, onDone, onClose }: {
             );
           })}
         </ScrollView>
-        <View style={{ alignItems: 'center', paddingVertical: 18 }} accessibilityLiveRegion="polite">
-          <Txt size={40} weight={800}>{clock(when, timeZone)}</Txt>
-          <Txt muted>{`${weekday(when, timeZone)}, ${monthDay(when, timeZone)} (${zoneName(when, timeZone)})`}</Txt>
+        <View style={s.now}>
+          {nudge(-1800, '-30', '30 minutes earlier')}
+          <View style={{ flex: 1, alignItems: 'center' }} accessibilityLiveRegion="polite">
+            <Txt size={36} weight={800}>{clock(when, timeZone)}</Txt>
+            <Txt size={14} muted>{`${weekday(when, timeZone)}, ${monthDay(when, timeZone)} (${zoneName(when, timeZone)})`}</Txt>
+          </View>
+          {nudge(1800, '+30', '30 minutes later')}
         </View>
-        <View style={s.steps}>
-          {([[-10800, '-3 h', '3 hours earlier'], [-1800, '-30 min', '30 minutes earlier'], [1800, '+30 min', '30 minutes later'], [10800, '+3 h', '3 hours later']] as const).map(([d, label, a11y]) => (
-            <Pressable key={d} accessibilityRole="button" accessibilityLabel={a11y} onPress={() => shift(d)}
-              style={({ pressed }) => [s.step, { backgroundColor: t.raise, borderColor: t.line, opacity: pressed ? 0.7 : 1 }]}>
-              <Txt weight={700} size={15}>{label}</Txt>
-            </Pressable>
-          ))}
+        <View style={{ paddingHorizontal: 16 }}>
+          <TimeSlider levels={rated ? rated.map((d) => d.worst) : times.map(() => null)} index={index} label="Departure time" value={clock(when, timeZone)} onChange={(i) => setWhen(times[i])} />
+          <View style={s.ends}>
+            <Txt size={13} muted>{clock(times[0], timeZone)}</Txt>
+            <Txt size={13} muted>{clock(times[times.length - 1], timeZone)}</Txt>
+          </View>
         </View>
-        <Btn label="Set departure" onPress={() => onDone(when)} style={{ marginHorizontal: 16 }} />
+        {mine ? (
+          <View style={s.facts}>
+            {mine.worst === null ? <Txt muted>The forecast loaded so far doesn&apos;t cover this time. Set it to load more.</Txt> : (
+              <View style={s.line}>
+                <RiskIcon level={mine.worst} size={20} />
+                <Txt weight={700} style={{ flex: 1 }}>{`Arrive ${dayNumber(mine.arrive, arriveZone) === day ? '' : `${weekday(mine.arrive, arriveZone)} `}${clock(mine.arrive, arriveZone)}. ${sums(mine)}.`}</Txt>
+              </View>
+            )}
+            {best ? (
+              <View style={[s.best, { borderColor: t.line }]}>
+                <View style={{ flex: 1 }}>
+                  <Txt weight={700}>{`Best time: ${clock(best.at, timeZone)}`}</Txt>
+                  <Txt size={14} muted>{`${sums(best)}. Looks at 5 AM to 8 PM.`}</Txt>
+                </View>
+                {best.at === when ? <Txt size={14} weight={700} color={t.act}>Chosen</Txt> : <Btn quiet label="Use it" onPress={() => setWhen(best.at)} />}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        <Btn label="Set departure" onPress={() => onDone(when)} style={{ marginHorizontal: 16, marginTop: 14 }} />
       </View>
     </Modal>
   );
@@ -60,6 +102,10 @@ const s = StyleSheet.create({
   panel: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16 },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
   day: { minWidth: 76, minHeight: 58, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  steps: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 16 },
-  step: { flex: 1, minHeight: 52, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  now: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 14 },
+  step: { width: 60, minHeight: 52, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  ends: { flexDirection: 'row', justifyContent: 'space-between' },
+  facts: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  best: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12 },
 });

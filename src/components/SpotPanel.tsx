@@ -148,11 +148,12 @@ export function SpotPanel(p: NonNullable<ReturnType<typeof useSpot>['panel']>) {
 
   return (
     <>
-      <Panel label="Spot panel height" height={p.height} presets={p.presets} onChange={p.onHeight} style={[s.panel, { backgroundColor: t.sheet }]}>
+      <Panel label="Spot panel height" height={p.height} presets={p.presets} onChange={p.onHeight} style={[s.panel, { backgroundColor: t.sheet }]} head={
         <View style={s.head}>
           <Txt size={20} weight={800} numberOfLines={1} style={{ flex: 1 }} accessibilityRole="header">{title}</Txt>
           <IconBtn name="close" label="Close spot" onPress={p.close} />
         </View>
+      }>
         <ScrollView ref={list} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 12 }}>
           {!code ? <Notice level={null}>Routes only cover the US and Canada.</Notice> : (
             <>

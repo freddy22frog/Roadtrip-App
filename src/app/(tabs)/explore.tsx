@@ -360,10 +360,11 @@ export default function Explore() {
         ) : full ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.pill, { top: inset.top + 12, backgroundColor: t.sheet }]}><Txt size={15} weight={600}>{countText}</Txt></View> : null}
         {full && topCard && !spot.at ? <ScrollView style={[s.over, { bottom: sheetH + 8 }]} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>{topCard}</ScrollView> : null}
       </View>
-      <Panel label="List panel height" height={sheetH} presets={[smallest, usual, largest]} onChange={resize} onDrag={setDragging} style={[s.panel, { backgroundColor: t.sheet }, spot.at ? s.gone : null]}>
-      <View accessibilityRole="tablist" style={s.tabs} onLayout={(e) => setTabsH(e.nativeEvent.layout.height)}>
-        {TABS.map(([k, l, icon]) => <Tab key={k} icon={icon} label={l} on={k === tab} onPress={() => { setTab(k); pickRow(null); }} />)}
-      </View>
+      <Panel label="List panel height" height={sheetH} presets={[smallest, usual, largest]} onChange={resize} onDrag={setDragging} style={[s.panel, { backgroundColor: t.sheet }, spot.at ? s.gone : null]} head={
+        <View accessibilityRole="tablist" style={s.tabs} onLayout={(e) => setTabsH(e.nativeEvent.layout.height)}>
+          {TABS.map(([k, l, icon]) => <Tab key={k} icon={icon} label={l} on={k === tab} onPress={() => { setTab(k); pickRow(null); }} />)}
+        </View>
+      }>
       {done ? <DoneNote done={done} loading={trip.loading} error={trip.error} route={trip.options[trip.index]?.route.name} end={end} noWeather={noWeather} onUndo={() => { trip.setStops(done.before); setDone(null); }} onClose={() => setDone(null)} /> : null}
       <View style={full ? { height: 0, overflow: 'hidden' } : { flex: 1 }} onLayout={(e) => { if (!full && !dragging) setListH(e.nativeEvent.layout.height); }} importantForAccessibility={full ? 'no-hide-descendants' : 'auto'} aria-hidden={full}>
       <FlatList ref={list} key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={<>{full ? null : topCard}{header}</>} initialNumToRender={12} windowSize={9} style={full ? { height: listH, flexGrow: 0 } : dragging ? { flex: 1, minHeight: listH } : { flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}

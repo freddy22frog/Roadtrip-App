@@ -12,6 +12,8 @@ type Props = {
   /** What a screen reader calls the bar */
   label: string;
   style?: StyleProp<ViewStyle>;
+  /** A header under the bar that also drags the panel. Taps on its buttons still work. */
+  head?: ReactNode;
   children: ReactNode;
 };
 
@@ -28,18 +30,30 @@ export function Panel(p: Props) {
   const go = (to: number) => { slide(to); now.current.onChange(to); };
   const within = (h: number) => Math.max(Math.min(...now.current.presets), Math.min(Math.max(...now.current.presets), h));
 
+  const drag = {
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => { start.current = now.current.height; now.current.onDrag?.(true); },
+    onPanResponderMove: (_e: unknown, g: { dy: number }) => anim.setValue(within(start.current - g.dy)),
+    onPanResponderTerminate: () => { now.current.onDrag?.(false); slide(now.current.height); },
+  };
+  const release = (dy: number) => { now.current.onDrag?.(false); go(settle(start.current - dy, now.current.presets)); };
   // The handlers read refs when a finger moves, not while drawing
   // eslint-disable-next-line react-hooks/refs
   const [pan] = useState(() => PanResponder.create({
+    ...drag,
     onStartShouldSetPanResponder: () => true,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: () => { start.current = now.current.height; now.current.onDrag?.(true); },
-    onPanResponderMove: (_e, g) => anim.setValue(within(start.current - g.dy)),
     onPanResponderRelease: (_e, g) => {
+      if (Math.abs(g.dy) >= 6) return release(g.dy);
       now.current.onDrag?.(false);
-      go(Math.abs(g.dy) < 6 ? step(start.current, now.current.presets) : settle(start.current - g.dy, now.current.presets));
+      go(step(start.current, now.current.presets));
     },
-    onPanResponderTerminate: () => { now.current.onDrag?.(false); slide(now.current.height); },
+  }));
+  // The header only takes over once a finger moves up or down, so its buttons still take taps
+  // eslint-disable-next-line react-hooks/refs
+  const [headPan] = useState(() => PanResponder.create({
+    ...drag,
+    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderRelease: (_e, g) => release(g.dy),
   }));
 
   return (
@@ -51,15 +65,16 @@ export function Panel(p: Props) {
         style={s.bar}>
         <View style={[s.pill, { backgroundColor: t.mut }]} />
       </View>
+      {p.head ? <View {...headPan.panHandlers}>{p.head}</View> : null}
       {p.children}
     </Animated.View>
   );
 }
 /** The bar's own height, for working out the smallest panel */
-export const BAR = 32;
+export const BAR = 44;
 const s = StyleSheet.create({
   // In a browser, a drag would otherwise select the text it passes over
   panel: { userSelect: 'none' },
   bar: { height: BAR, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
-  pill: { width: 52, height: 6, borderRadius: 3, opacity: 0.55 },
+  pill: { width: 64, height: 7, borderRadius: 3, opacity: 0.55 },
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.7
+
+- Departure slider colored by risk, with a suggested best time between 5 AM and 8 PM
+- Panels are easier to grab: a taller bar, and the header drags too
+
 ## 0.5.6
 
 - Holding the map opens a panel you can slide down, with search results drawn on the map

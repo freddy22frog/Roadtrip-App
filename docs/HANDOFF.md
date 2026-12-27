@@ -33,6 +33,9 @@ The owner found 0.5.4's search clunky next to Google Maps, and it had lost small
 ## 0.5.6: held spot and choosing on the map
 `SpotPanel.tsx` (`useSpot`) replaces the sheet: a second drag panel whose results go to `TripMap` as `marks`, `pin` and `frame`. `PickMap.tsx` (and `.web.tsx`) sits inside `PlacePicker`. Not tried on a phone: the map inside the search window, dot taps and framing.
 
+## 0.5.7: departure slider, getting ready to be public
+`DepartPicker` rates every half hour of the chosen day with `option.leaving` (`domain/departure.ts`); forecasts now cover at least 5 days. Waiting on the owner before the repo goes public: the license (`LICENSE` is still Expo's), a private signing key, and whether this file and `docs/plans` stay. Rest areas: the federal NTAD truck parking layer on geo.dot.gov is the candidate, not yet read.
+
 ## Decisions already made
 - **Free services only, no payment card.** So no Google Places, live pump prices, or hotel ratings. Google's terms also don't allow its places on this map.
 - Google sign-in, sync and a private signing key wait for v2. File sharing and backup cover it for now.

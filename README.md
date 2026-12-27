@@ -2,7 +2,7 @@
 
 An Android app that colors your route by the weather you'll meet **at the time you get there**.
 
-[Screenshots](docs/screenshots) · [Latest release](https://github.com/freddy22frog/Roadtrip-App/releases/latest) · [Changelog](CHANGELOG.md)
+[Screenshots](docs/screenshots) · [Latest release](https://github.com/freddy22frog/Roadtrip-App/releases/latest) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md)
 
 | ![Route colored by forecast risk](./docs/screenshots/01-route-risk-map.png) | ![Departure day and time picker](./docs/screenshots/02-departure.png) | ![Conditions listed in driving order](./docs/screenshots/03-along-the-way.png) |
 |:---:|:---:|:---:|
@@ -12,10 +12,11 @@ An Android app that colors your route by the weather you'll meet **at the time y
 |:---:|:---:|
 | **Fuel**<br>Stations by where you'll pass them | **Stay**<br>Hotels, with links to check rates |
 
-<sub>Screenshots are from the browser preview with made-up weather. Version 0.5.5.</sub>
+<sub>Screenshots are from the browser preview with made-up weather. Version 0.5.7.</sub>
 
 ## Features
 - **Weather by arrival time:** risk colors, delays and official US weather alerts for each part of the route
+- **Best time to leave:** drag a slider colored by risk, or take the suggested time
 - **Trip planning:** addresses, places or towns in the US and Canada, alternate routes, stops, and saved trips that open without signal
 - **Explore:** gas, hotels, food, sights, rest areas and scenic detours along the way
 - **On the road:** Potty Break finds the next restrooms, and Kids aboard plans breaks
@@ -41,7 +42,7 @@ Expo SDK 58, React Native 0.88, Expo Router, TypeScript and MapLibre. No server 
 | Traffic delay, gas prices (optional) | TomTom, EIA, HERE, Google | your own |
 
 ## Not built yet
-A departure-time slider and best time to leave, road conditions and closures (511), offline map background, PDF, Google sign-in and sync, radar, live hotel rates, and iOS. Alerts don't cover Canada. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop.
+Road conditions and closures (511), offline map background, PDF, Google sign-in and sync, radar, live hotel rates, and iOS. Alerts don't cover Canada. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop.
 
 ## Build on Windows
 1. Install Node 22, JDK 17 and Android Studio (with an Android SDK).

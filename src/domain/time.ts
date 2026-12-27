@@ -40,6 +40,8 @@ export function dayNumber(t: number, timeZone: string): number {
   return Math.round(Date.UTC(w.y, w.mo - 1, w.d) / 86400000);
 }
 
+/** 0 to 23 on the clock there */
+export const hourOf = (t: number, timeZone: string): number => wallParts(t, timeZone).h;
 export const nextHalfHour = (now: number) => Math.ceil((now + 1) / 1800) * 1800;
 
 const cap = (s: string) => s.replace(/\u202f/g, ' ');

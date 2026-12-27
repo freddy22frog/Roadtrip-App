@@ -306,7 +306,7 @@ export default function TripScreen() {
         <StartTrip to={to} stops={stops} stopEta={option.timeline.stopEta} depart={depart} arrive={option.timeline.arrive} zone={zone} onClose={() => setStarting(false)}
           onLeaveNow={() => change(() => trip.setDepart(Math.floor(Date.now() / 1000)))} key={depart} />
       ) : null}
-      {timing ? <DepartPicker value={depart} timeZone={zone} onClose={() => setTiming(false)} onDone={(v) => { setTiming(false); change(() => trip.setDepart(v)); }} /> : null}
+      {timing ? <DepartPicker value={depart} timeZone={zone} leaving={option?.leaving} arriveZone={to?.timeZone ?? zone} onClose={() => setTiming(false)} onDone={(v) => { setTiming(false); change(() => trip.setDepart(v)); }} /> : null}
     </View>
   );
 }
