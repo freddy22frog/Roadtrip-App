@@ -28,6 +28,12 @@ export function areasFor(state: string): string[] {
   return [`S${state}`, region, ...wide, 'NUS'];
 }
 
+/** The average price over the places the route passes. null when none of them has one. */
+export function routePrice(rows: AreaPrice[], states: (string | null)[], grade: Grade): number | null {
+  const found = states.flatMap((s) => areaPrice(rows, s, grade)?.price ?? []);
+  return found.length ? found.reduce((a, b) => a + b, 0) / found.length : null;
+}
+
 export function areaPrice(rows: AreaPrice[], state: string | null, grade: Grade): { name: string; price: number; week: string } | null {
   const product = GRADES.find((g) => g.id === grade)!.product;
   for (const area of state ? areasFor(state) : []) {

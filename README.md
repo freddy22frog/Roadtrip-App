@@ -16,6 +16,7 @@ An Android app that colors your route by the weather you'll meet **at the time y
 
 ## Features
 - **Weather by arrival time:** risk colors, delays and official US weather alerts for each part of the route
+- **Fuel estimate:** gas stops and cost for the trip
 - **Best time to leave:** drag a slider colored by risk, or take the suggested time
 - **Trip planning:** addresses, places or towns in the US and Canada, alternate routes, stops, and saved trips that open without signal
 - **Explore:** gas, hotels, food, sights, rest areas and scenic detours along the way

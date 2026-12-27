@@ -13,14 +13,16 @@ import { Btn, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Tx
 import { groupStops, stopName } from '../../domain/detours';
 import { clock, dayNumber, duration, monthDay, weekday, zoneName } from '../../domain/time';
 import { worstOf, zoneAt } from '../../domain/timeline';
-import { townNear } from '../../domain/towns';
+import { regionAt, townNear } from '../../domain/towns';
 import type { Place, Segment } from '../../domain/types';
 import { explain, fetchJson, ServiceError } from '../../services/http';
 import { useTheme } from '../../theme';
 import { addStop, suggestStops, newId } from '../../domain/trips';
 import { fileName } from '../../domain/share';
 import type { SavedTrip } from '../../domain/trips';
-import { fuelFor } from '../../domain/vehicle';
+import { gradeFor, routePrice } from '../../domain/fuelAreas';
+import { fuelFor, gasStops } from '../../domain/vehicle';
+import { useAreaPrices } from '../../explore';
 import { sendFile } from '../../services/files';
 import { type Option, type Trip, useTrip } from '../../trip';
 
@@ -242,7 +244,7 @@ export default function TripScreen() {
                 ) : null}
                 <Times option={option} traffic={traffic} />
                 {stops.length ? <Stops trip={trip} option={option} /> : null}
-                <Fuel trip={trip} miles={option.route.miles} onPress={() => router.push('/vehicles')} />
+                <Fuel trip={trip} option={option} onPress={() => router.push('/vehicles')} />
                 <View>
                   <Txt size={18} weight={700} accessibilityRole="header" style={{ marginBottom: 4 }}>Along the way</Txt>
                   {segments.map((x, i) => (
@@ -410,14 +412,30 @@ function Stops({ trip, option }: { trip: Trip; option: Option }) {
   );
 }
 
-function Fuel({ trip, miles, onPress }: { trip: Trip; miles: number; onPress: () => void }) {
+function Fuel({ trip, option, onPress }: { trip: Trip; option: Option; onPress: () => void }) {
   const t = useTheme();
   const v = trip.vehicle;
-  const f = fuelFor(v, miles);
-  const use = `${Math.round(f.used)} ${f.unit}${f.cost === null ? '' : `, $${Math.round(f.cost)}`}`;
+  const ev = v.fuel === 'ev';
+  const f = fuelFor(v, option.route.miles);
+  const prices = useAreaPrices(!ev && v.price === null);
+  // Your own price wins. Otherwise the averages along the route, where there's a key for them.
+  const average = !ev && v.price === null && prices.state === 'ok'
+    ? routePrice(prices.rows, option.timeline.pieces.map((p) => regionAt(p.at)), gradeFor(v.fuel)) : null;
+  const cost = f.cost ?? (average === null ? null : f.used * average);
+  const n = gasStops(v, option.route.miles);
+  const rows: [string, string][] = [
+    [ev ? 'Charging stops' : 'Gas stops', n ? `About ${n}` : 'None needed'],
+    ['Fuel cost', cost === null ? 'Add a price' : `About $${Math.round(cost)}`],
+  ];
+  const price = f.cost === null ? average : v.price;
+  const basis = cost === null || price === null ? '' : `, at ${f.cost === null ? 'a' : 'your'} $${price.toFixed(2)}${f.cost === null ? ' area average' : ''}`;
+  const about = `${v.name}, ${Math.round(f.used)} ${f.unit}${basis}`;
+  const note = n ? `Starting full and refilling with a fifth ${ev ? 'of the battery' : 'of a tank'} left. Time at ${ev ? 'chargers' : 'the pump'} isn't in the trip time.` : 'Starting full.';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Vehicle: ${v.name}, about ${use}. Change`} onPress={onPress} style={({ pressed }) => [s.fuel, { backgroundColor: t.raise, opacity: pressed ? 0.7 : 1 }]}>
-      <Txt style={{ flex: 1 }}><Txt weight={700}>{v.name}</Txt>{`, about ${use}`}</Txt><Txt weight={600} color={t.act}>Change</Txt>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Vehicle: ${about}. ${rows.map((r) => r.join(': ')).join('. ')}. Change`} onPress={onPress} style={({ pressed }) => [s.times, { backgroundColor: t.raise, opacity: pressed ? 0.7 : 1 }]}>
+      {rows.map(([name, value]) => <View key={name} style={s.line}><Txt weight={700}>{name}</Txt><Txt weight={800} size={18} color={value === 'Add a price' ? t.act : t.ink}>{value}</Txt></View>)}
+      <View style={s.line}><Txt size={14} muted style={{ flex: 1 }}>{about}</Txt><Txt size={14} weight={600} color={t.act}>Change</Txt></View>
+      <Txt size={13} muted>{note}</Txt>
     </Pressable>
   );
 }

@@ -41,6 +41,11 @@ export function fuelFor(v: Vehicle, miles: number) {
   return { used, unit: v.fuel === 'ev' ? 'kWh' : 'gal', cost: v.price === null ? null : used * v.price, range: v.economy * v.tank };
 }
 
+/** Part of a tank kept in hand before filling up again */
+const RESERVE = 0.2;
+/** Fill-ups the drive needs, leaving with a full tank */
+export const gasStops = (v: Vehicle, miles: number) => Math.max(0, Math.ceil(miles / (fuelFor(v, 0).range * (1 - RESERVE)) - 1e-9) - 1);
+
 export const validVehicle = (v: Vehicle) =>
   v.name.trim().length > 0 && v.economy > 0 && v.tank > 0 && (v.price === null || v.price >= 0) && [v.economy, v.tank, v.price ?? 0].every(Number.isFinite);
 

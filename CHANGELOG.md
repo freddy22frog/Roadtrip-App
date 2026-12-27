@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Trip summary shows estimated gas (or charging) stops and fuel cost
+
 ## 0.5.7
 
 - Departure slider colored by risk, with a suggested best time between 5 AM and 8 PM
