@@ -70,6 +70,11 @@ export function wallMinutes(t: number, timeZone: string): number {
 }
 
 /** Unix seconds for a clock hour on a day counted by dayNumber */
+/** Arriving after midnight still belongs to the night before, so hotels are searched for the right date. */
+export function bedtime(arrive: number, zone: string): { arrive: number; checkIn: number } {
+  const day = dayNumber(arrive, zone);
+  return { arrive, checkIn: arrive < atHour(day, 5, zone) ? day - 1 : day };
+}
 export const atHour = (day: number, hour: number, timeZone: string): number => {
   const d = new Date(day * 86400000);
   return fromWall({ y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: hour, mi: 0 }, timeZone);

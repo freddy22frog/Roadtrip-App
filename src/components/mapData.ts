@@ -1,4 +1,4 @@
-import { slice } from '../domain/geo';
+import { boundsOf, slice } from '../domain/geo';
 import type { LngLat, Piece, Route, Segment } from '../domain/types';
 import type { Theme } from '../theme';
 import { riskColor } from '../theme';
@@ -31,7 +31,16 @@ export type TripMapProps = {
   /** Point to center on, such as the chosen place */
   look?: LngLat | null;
   me?: LngLat | null;
+  /** A spot you held, marked on the map */
+  pin?: LngLat | null;
+  /** Keeps these points in view instead of the route */
+  frame?: LngLat[] | null;
 };
+/** Bounds around the points, never so tight that one spot fills the screen */
+export function frameBounds(points: LngLat[]): [number, number, number, number] {
+  const [w, s, e, n] = boundsOf(points);
+  return [w - 0.008, s - 0.006, e + 0.008, n + 0.006];
+}
 export const MAP_FONT = ['Noto Sans Regular'];
 /** Icons show once dots are far enough apart to read them */
 export const ICON_ZOOM = 9;

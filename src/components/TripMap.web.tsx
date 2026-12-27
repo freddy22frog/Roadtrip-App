@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Image } from 'react-native';
 import { boundsOf, slice } from '../domain/geo';
-import { alternates, CLUSTER, ICON_ZOOM, LOOK_ZOOM, MAP_FONT, pickPins, riskLines, type TripMapProps } from './mapData';
+import { alternates, CLUSTER, frameBounds, ICON_ZOOM, LOOK_ZOOM, MAP_FONT, pickPins, riskLines, type TripMapProps } from './mapData';
 import { MARK_ICONS } from './mapIcons';
 import { markPoints, nearest } from './marks';
 import { Pin } from './Pin';
@@ -86,18 +86,38 @@ export function TripMap(p: TripMapProps) {
   // Compared as text, so a redraw or new forecast for the same route leaves the map where you moved it
   const area = useMemo(() => (route ? boundsOf(from === 0 && to === route.miles ? p.routes.flatMap((r) => r.coords) : slice(route, from, to)).join() : ''), [route, p.routes, from, to]);
   const { look } = p;
+  const framed = p.frame?.length ? frameBounds(p.frame).join() : '';
+  const lastFrame = useRef('');
+  useEffect(() => {
+    if (!map || look) return;
+    const same = lastFrame.current === framed;
+    lastFrame.current = framed;
+    if (!framed || (same && moved.current)) return;
+    moved.current = false;
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    map.fitBounds(framed.split(',').map(Number) as [number, number, number, number], { duration: 0, padding: { top: top + 24, bottom: bottom + 24, left: 40, right: 40 } });
+  }, [map, framed, top, bottom, look]);
+  const { pin } = p;
+  useEffect(() => {
+    if (!map || !pin) return;
+    const e = document.createElement('div');
+    e.setAttribute('aria-label', 'Held spot');
+    e.style.cssText = `width:18px;height:18px;border-radius:18px;border:6px solid ${p.theme.act};background:#fff`;
+    const m = new maplibregl.Marker({ element: e }).setLngLat(pin).addTo(map);
+    return () => { m.remove(); };
+  }, [map, pin, p.theme]);
   useEffect(() => {
     if (!map) return;
     const key = `${view}|${area}`;
     const same = fitted.current === key;
     fitted.current = key;
     if (look) moved.current = false;
-    if (!area || look || (same && (moved.current || held.current))) return;
+    if (!area || look || framed || (same && (moved.current || held.current))) return;
     moved.current = false;
     const b = area.split(',').map(Number) as [number, number, number, number];
     map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     map.fitBounds(b, { duration: 0, padding: { top: top + 36, bottom: bottom + 36, left: 56, right: 56 } });
-  }, [map, area, view, top, bottom, look]);
+  }, [map, area, view, top, bottom, look, framed]);
 
   useEffect(() => { if (map) for (const id of ['marks', 'chosen']) (map.getSource(id) as maplibregl.GeoJSONSource).setData(markPoints(p.marks ?? [], id === 'chosen')); }, [map, p.marks]);
   useEffect(() => { if (map && look) map.jumpTo({ center: look, zoom: Math.max(LOOK_ZOOM, map.getZoom()), padding: { top, bottom, left: 0, right: 0 } }); }, [map, look, top, bottom]);

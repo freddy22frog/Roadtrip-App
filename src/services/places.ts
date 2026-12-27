@@ -2,7 +2,7 @@ import { STATE_NAMES, stateCode } from '../domain/states';
 import { zoneFor } from '../domain/zones';
 import { looksLikeAddress, parseAddress, parseTown, squash } from '../domain/address';
 import { distanceMi } from '../domain/geo';
-import { searchTowns } from '../domain/towns';
+import { regionAt, searchTowns, townNear } from '../domain/towns';
 import type { LngLat, Place } from '../domain/types';
 import { fetchJson } from './http';
 
@@ -212,6 +212,15 @@ export async function searchPlaces(q: string, { near = null, submit = false, sig
   const text = q.trim();
   if (text.length < MIN_QUERY) return { places: [], note: null };
   return looksLikeAddress(text) ? searchAddress(text, near, submit, signal) : searchNames(text, near, signal);
+}
+
+/** A spot picked on the map, named after the town it's by. null outside the US and Canada. */
+export function pinAt(at: LngLat): Found | null {
+  const code = regionAt(at);
+  if (!code) return null;
+  const region = STATE_NAMES[code]?.name ?? code;
+  const town = townNear(at, 15);
+  return { name: town ? `Pin near ${town}` : 'Dropped pin', region, detail: region, lng: at[0], lat: at[1], timeZone: zoneFor(code, at[0]) };
 }
 
 /** The exact time zone for a chosen place. Keeps the estimate when it can't be asked. */

@@ -30,7 +30,7 @@ export function Rates({ town, hotel, night, arrive, zone, today, choices, onChan
         <Stepper label="Adults" value={String(adults)} less="Fewer adults" more="More adults" lowest={adults <= 1} onLess={() => onChange({ adults: adults - 1 })} onMore={() => onChange({ adults: Math.min(16, adults + 1) })} />
         <Stepper label="Children" value={String(children)} less="Fewer children" more="More children" lowest={children <= 0} onLess={() => onChange({ children: children - 1 })} onMore={() => onChange({ children: Math.min(10, children + 1) })} />
       </View>
-      <Txt size={14} muted>{`Check-in follows your arrival, ${dayText(night)}${arrive ? ` around ${clock(arrive, zone)}` : ''}.`}</Txt>
+      <Txt size={14} muted>{arrive ? `Check-in follows your arrival, ${dayText(night)} around ${clock(arrive, zone)}.` : 'Set the day you want to check in.'}</Txt>
       <Txt weight={700} accessibilityLiveRegion="polite">{`${dayText(checkIn)} to ${dayText(checkIn + nights)}, ${plural(adults, 'adult', 'adults')}${children ? `, ${plural(children, 'child', 'children')}` : ''}`}</Txt>
       {links.map((l) => (
         <Pressable key={l.name} accessibilityRole="link" onPress={() => go(l.url)} style={({ pressed }) => [s.link, { borderColor: t.line, backgroundColor: pressed ? t.raise : undefined }]}>

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DepartPicker } from '../../components/DepartPicker';
 import { StartTrip } from '../../components/StartTrip';
 import { BAR, Panel } from '../../components/Panel';
-import { SpotSheet } from '../../components/SpotSheet';
+import { SpotPanel, useSpot } from '../../components/SpotPanel';
 import { PlacePicker } from '../../components/PlacePicker';
 import { TripMap } from '../../components/TripMap';
 import { Input } from '../../components/Screen';
@@ -48,7 +48,6 @@ export default function TripScreen() {
   /** How tall the panel was left. null is the usual size. */
   const [dragged, setDragged] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [spot, setSpot] = useState<[number, number] | null>(null);
   const [rootH, setRootH] = useState(0);
   /** The full card is showing though there's a route */
   const [editing, setEditing] = useState(false);
@@ -79,12 +78,15 @@ export default function TripScreen() {
   const usual = Math.round(space * 0.45);
   const presets = [smallest, usual, Math.round(space * 0.72), space - inset.top];
   const sheetH = !option ? 0 : Math.min(dragged ?? usual, space - inset.top);
+  const spot = useSpot(space, inset.top);
+  const closeSpot = spot.close;
   const small = !dragging && !seg && !!option && sheetH <= smallest + 30;
   const [hintH, setHintH] = useState(230);
   // The map keeps some room to frame the route even under a tall panel
   const covered = option ? Math.min(sheetH, Math.round(space * 0.72)) : hintH + 40;
   const stopPoints = useMemo(() => stops.map((x): [number, number] => [x.place.lng, x.place.lat]), [stops]);
-  const padding = useMemo(() => ({ top: topH, bottom: covered }), [topH, covered]);
+  const under = spot.at ? Math.min(spot.height, Math.round(space * 0.72)) : covered;
+  const padding = useMemo(() => ({ top: topH, bottom: under }), [topH, under]);
 
   // A key may have been added in Settings
   useFocusEffect(recheckTraffic);
@@ -111,7 +113,7 @@ export default function TripScreen() {
     }
   };
   // A trip file opened from another app shows its own screen, so nothing may cover it
-  useFocusEffect(useCallback(() => () => { setPicking(null); setTiming(false); setStarting(false); setNaming(null); setSpot(null); }, []));
+  useFocusEffect(useCallback(() => () => { setPicking(null); setTiming(false); setStarting(false); setNaming(null); closeSpot(); }, [closeSpot]));
 
   const checkMap = useCallback(() => {
     fetchJson('the map', 'https://tiles.openfreemap.org/planet', {}, 15000).then(() => setMapFailed(false), () => setMapFailed(true));
@@ -145,7 +147,9 @@ export default function TripScreen() {
         onPickRoute={(i) => change(() => trip.select(i))}
         onPickSegment={(i) => setFocus(i)}
         onPressMap={() => setEditing(false)}
-        onHold={setSpot}
+        onHold={spot.open}
+        {...spot.map}
+        onPickMark={spot.onPickMark}
         onMapError={() => setMapFailed(true)} />
 
       <View style={[s.top, { top: inset.top + 8 }]} pointerEvents="box-none" onLayout={(e) => setTopH(inset.top + 8 + e.nativeEvent.layout.height)}>
@@ -189,7 +193,7 @@ export default function TripScreen() {
       </View>
 
       {option ? (
-        <Panel label="Trip panel height" height={sheetH} presets={presets} style={[s.sheet, { backgroundColor: t.sheet }]} onDrag={setDragging}
+        <Panel label="Trip panel height" height={sheetH} presets={presets} style={[s.sheet, { backgroundColor: t.sheet }, spot.at ? s.gone : null]} onDrag={setDragging}
           onChange={(h) => { setDragged(h); if (h <= smallest + 30) setEditing(false); }}>
           {small ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`${arriveText(option, depart, to?.timeZone ?? zone, zone)}. ${levelName(worstOf(option.segments)?.level ?? null)} risk. Show trip`} onPress={() => setDragged(null)}
@@ -261,7 +265,7 @@ export default function TripScreen() {
           </ScrollView>
           )}
         </Panel>
-      ) : !trip.loading && !trip.error && !(from && to) ? (
+      ) : !trip.loading && !trip.error && !(from && to) && !spot.at ? (
         <View onLayout={(e) => setHintH(e.nativeEvent.layout.height)} style={[s.hint, { backgroundColor: t.sheet, bottom: 40 }]}>
           <Txt size={18} weight={700}>See the weather when you&apos;ll get there</Txt>
           <Txt muted>Choose a start and a destination. The route is colored by the forecast at the time you&apos;d reach each part.</Txt>
@@ -282,7 +286,7 @@ export default function TripScreen() {
             setPicking(first ? 'to' : null);
           }} key={picking} />
       ) : null}
-      {spot ? <SpotSheet key={spot.join()} at={spot} onClose={() => setSpot(null)} /> : null}
+      {spot.panel ? <SpotPanel key={spot.panel.at.join()} {...spot.panel} /> : null}
       {naming !== null ? (
         <Modal visible transparent animationType="fade" onRequestClose={() => setNaming(null)} statusBarTranslucent navigationBarTranslucent>
           <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
@@ -470,6 +474,7 @@ function SegmentDetail({ seg, place, alerts, onBack }: { seg: Segment; alerts: T
 }
 
 const s = StyleSheet.create({
+  gone: { display: 'none' },
   top: { position: 'absolute', left: 12, right: 12, gap: 8 },
   card: { borderRadius: 16, paddingLeft: 14, paddingRight: 8, paddingVertical: 8, flexDirection: 'row', gap: 10, alignItems: 'center', elevation: 4, boxShadow: '0 2px 12px #0003' },
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 6 },

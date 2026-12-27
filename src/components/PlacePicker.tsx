@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { completeAddress, looksLikeAddress } from '../domain/address';
 import { distanceMi } from '../domain/geo';
-import type { Place } from '../domain/types';
 import { explain } from '../services/http';
 import { placeHere, WHERE_PROBLEM, whereAmI } from '../services/location';
-import { type Found, MIN_QUERY, savedTowns, searchPlaces, withTimeZone } from '../services/places';
+import { type Found, MIN_QUERY, pinAt, savedTowns, searchPlaces, withTimeZone } from '../services/places';
+import type { LngLat, Place } from '../domain/types';
 import { load, save } from '../services/store';
 import { useTheme } from '../theme';
+import { useTrip } from '../trip';
+import { PickMap } from './PickMap';
 import { Btn, IconBtn, Notice, Txt } from './ui';
 
 /** Places picked before, newest first. They stay on this phone. */
@@ -30,6 +32,19 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
   const [locating, setLocating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const q = text.trim();
+  /** The map is showing in place of the search. Holds what's at its middle. */
+  const [map, setMap] = useState<{ start: LngLat; zoom: number; at: LngLat; z: number } | null>(null);
+  const { from } = useTrip().plan;
+  const openMap = () => {
+    const start = near ?? from;
+    const at: LngLat = start ? [start.lng, start.lat] : [-98.5, 39.5];
+    const zoom = start ? 10 : 3;
+    Keyboard.dismiss();
+    setMap({ start: at, zoom, at, z: zoom });
+  };
+  // Zoomed far out, the middle of the screen is only a guess
+  const close = !!map && map.z >= 8;
+  const pin = map ? pinAt(map.at) : null;
   /** The text the search key was last pressed on */
   const [sent, setSent] = useState('');
   const submit = sent === q;
@@ -87,7 +102,23 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
     if (shown.current) onPick(place);
   };
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible animationType="slide" onRequestClose={map ? () => setMap(null) : onClose} statusBarTranslucent navigationBarTranslucent>
+      {map ? (
+        <View style={{ flex: 1, backgroundColor: t.sheet, paddingTop: inset.top + 12 }}>
+          <View style={s.head}>
+            <IconBtn name="back" label="Back to search" onPress={() => setMap(null)} />
+            <Txt size={22} weight={800} style={{ flex: 1 }} accessibilityRole="header">{title}</Txt>
+          </View>
+          <View style={{ flex: 1 }}>
+            <PickMap theme={t} center={map.start} zoom={map.zoom} onMove={(at, z) => setMap((m) => m && { ...m, at, z })} />
+            <View pointerEvents="none" style={s.middle}><View style={[s.ring, { borderColor: t.act }]}><View style={[s.dot, { backgroundColor: t.ink }]} /></View></View>
+          </View>
+          <View style={{ padding: 16, paddingBottom: inset.bottom + 16, gap: 10 }}>
+            <Txt weight={700} accessibilityLiveRegion="polite">{!close ? 'Zoom in, then put the circle on the spot' : pin ? `${pin.name}, ${pin.region}` : 'Routes only cover the US and Canada'}</Txt>
+            <Btn label="Use this spot" busy={picking} disabled={!close || !pin} onPress={() => { if (pin) void choose(pin); }} />
+          </View>
+        </View>
+      ) : (
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.sheet, paddingTop: inset.top + 12 }}>
         <View style={s.head}>
           <Txt size={22} weight={800} style={{ flex: 1 }} accessibilityRole="header">{title}</Txt>
@@ -102,6 +133,9 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
           />
           {waiting || picking ? <ActivityIndicator color={t.act} accessibilityLabel="Searching" /> : null}
           {text ? <IconBtn name="close" label="Clear" onPress={() => setText('')} /> : null}
+        </View>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+          <Btn quiet icon="route" label="Choose on map" onPress={openMap} />
         </View>
         {here ? (
           <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>
@@ -134,6 +168,7 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
           }}
         />
       </KeyboardAvoidingView>
+      )}
     </Modal>
   );
 }
@@ -141,5 +176,8 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 12 },
   input: { marginHorizontal: 16, minHeight: 54, borderRadius: 12, borderWidth: 1, paddingLeft: 14, paddingRight: 3, flexDirection: 'row', alignItems: 'center', gap: 8 },
   text: { flex: 1, height: 52, fontSize: 18, fontFamily: 'Overpass_600SemiBold' },
+  middle: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: 40, height: 40, borderRadius: 20, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 6, height: 6, borderRadius: 3 },
   item: { paddingVertical: 12, borderBottomWidth: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

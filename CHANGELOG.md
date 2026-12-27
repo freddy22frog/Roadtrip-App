@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.6
+
+- Holding the map opens a panel you can slide down, with search results drawn on the map
+- **Check rates** and **Add stop** for a held spot or a place found around it
+- **Choose on map** in every place search
+
 ## 0.5.5
 
 First public release of Road Trip, an Android app that colors your route by the weather you'll meet when you get there.

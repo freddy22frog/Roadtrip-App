@@ -19,7 +19,8 @@ An Android app that colors your route by the weather you'll meet **at the time y
 - **Trip planning:** addresses, places or towns in the US and Canada, alternate routes, stops, and saved trips that open without signal
 - **Explore:** gas, hotels, food, sights, rest areas and scenic detours along the way
 - **On the road:** Potty Break finds the next restrooms, and Kids aboard plans breaks
-- **Hold the map** to add a stop or search around a spot
+- **Hold the map** to add a stop, check rates or search around a spot, with results on the map
+- **Choose on map** when picking a start, destination or stop
 - **Send to Maps/Waze** for turn-by-turn directions, which choose their own roads
 - **Share and back up** trips as files
 

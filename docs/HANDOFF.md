@@ -30,6 +30,9 @@ Search moved from Open-Meteo's town geocoder to Photon, with the US Census for h
 ## 0.5.5: search, drag bar, holding the map
 The owner found 0.5.4's search clunky next to Google Maps, and it had lost small towns: the town geocoder is back beside Photon. Holding the map opens `SpotSheet.tsx`, whose searches go through the same one-at-a-time Overpass queue. Not tried on a phone: dragging, holding, and how the map frames under a tall panel.
 
+## 0.5.6: held spot and choosing on the map
+`SpotPanel.tsx` (`useSpot`) replaces the sheet: a second drag panel whose results go to `TripMap` as `marks`, `pin` and `frame`. `PickMap.tsx` (and `.web.tsx`) sits inside `PlacePicker`. Not tried on a phone: the map inside the search window, dot taps and framing.
+
 ## Decisions already made
 - **Free services only, no payment card.** So no Google Places, live pump prices, or hotel ratings. Google's terms also don't allow its places on this map.
 - Google sign-in, sync and a private signing key wait for v2. File sharing and backup cover it for now.
