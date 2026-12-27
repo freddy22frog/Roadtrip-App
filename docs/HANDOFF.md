@@ -88,6 +88,7 @@ tools/android/snap.sh name           # saves /tmp/name.png
 tools/android/emulator.sh stop
 ```
 - It can't draw map text or icons, so dots look blank. It has no Google location either. Only a real phone shows those.
+- Just after a start, the app can show an empty trip for a minute while it reads its saved data. Take another screenshot before treating it as a lost trip.
 - To test an update with saved trips kept, install the previous version's APK first.
 - Don't run a build, the emulator and browser checks at the same time.
 
