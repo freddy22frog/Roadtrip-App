@@ -1,0 +1,10 @@
+const{check}=require('./common');
+check(async({open,trip,snap,txt,over,ok})=>{const p=await open({w:360,h:740});await trip(p);const B=(n,o)=>p.getByRole('button',{name:n,...o});
+ await p.locator('a[href="/explore"]').click();await p.waitForTimeout(1500);await p.getByRole('tab',{name:'Detours'}).click();await p.waitForTimeout(1500);let x=await txt(p);await snap(p,'60-detours');
+ ok('byways listed',/scenic detours? near your route/.test(x)&&/Snowy Range Road/.test(x)&&!/Badlands/.test(x));
+ ok('six tabs on screen',(await Promise.all(['Fuel','Stay','Food','Sights','Detours','Rest Areas'].map(async n=>{const r=await p.getByRole('tab',{name:n}).boundingBox();return r.x>=0&&r.x+r.width<=360}))).every(Boolean));ok('fits 360',await over(p));
+ await B(/^Happy Jack Road/).click();await p.waitForTimeout(5000);x=await txt(p);await snap(p,'61-compare');ok('compared with the main road',/(longer|shorter|About the same time)/.test(x)&&/Main road/.test(x)&&/Detour/.test(x));
+ await B('Take this detour').click();await p.waitForTimeout(5000);x=await txt(p);await snap(p,'62-taken');ok('added',/Happy Jack Road added/.test(x)&&/On your trip/.test(x));
+ await p.locator('a[href="/"]').click();await p.waitForTimeout(2000);x=await txt(p);await snap(p,'63-trip');ok('trip names the detour once',/Happy Jack Road/.test(x)&&!/\(1 of 3\)/.test(x)&&/1 detour/.test(x));
+ await p.locator('a[href="/explore"]').click();await p.waitForTimeout(1500);if(!await B('Remove detour').count())await B(/^Happy Jack Road/).click();await B('Remove detour').click();await p.waitForTimeout(3000);x=await txt(p);ok('removed',/Happy Jack Road removed/.test(x)&&!/On your trip/.test(x));
+ ok('no page errors '+p.errs,!p.errs.length)});

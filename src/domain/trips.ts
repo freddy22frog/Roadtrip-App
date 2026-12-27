@@ -54,7 +54,7 @@ export function validZone(z: unknown): boolean {
 }
 export const isTrip = (t: SavedTrip) =>
   !!t && typeof t.id === 'string' && typeof t.name === 'string' && isPlace(t.from) && isPlace(t.to) && num(t.depart) && num(t.updatedAt) && num(t.routeIndex)
-  && typeof t.vehicleId === 'string' && Array.isArray(t.stops) && t.stops.every((s) => typeof s?.id === 'string' && isPlace(s.place) && num(s.minutes) && s.minutes >= 0);
+  && typeof t.vehicleId === 'string' && Array.isArray(t.stops) && t.stops.every((s) => typeof s?.id === 'string' && isPlace(s.place) && num(s.minutes) && s.minutes >= 0 && (s.detour === undefined || typeof s.detour === 'string'));
 
 export const isVehicle = (v: Vehicle) =>
   !!v && typeof v.id === 'string' && typeof v.name === 'string' && v.kind in KINDS && v.fuel in FUELS && typeof v.windSensitive === 'boolean' && num(v.economy) && num(v.tank) && validVehicle(v);

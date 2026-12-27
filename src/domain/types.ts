@@ -30,7 +30,11 @@ export type Route = {
   stopMi: number[];
 };
 
-export type Stop = { id: string; place: Place; minutes: number };
+export type Stop = {
+  id: string; place: Place; minutes: number;
+  /** Set on the points that pull the route onto a scenic byway, with the byway's id */
+  detour?: string;
+};
 
 export type OfficialAlert = {
   id: string;

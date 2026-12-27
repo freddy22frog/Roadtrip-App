@@ -1,0 +1,316 @@
+[
+ {
+  "id": "snowy",
+  "name": "Snowy Range Road",
+  "road": "WY 130",
+  "about": "High pass through the Medicine Bow mountains",
+  "winter": true,
+  "via": [
+   [
+    -106.1405,
+    41.2995
+   ],
+   [
+    -106.3188,
+    41.3446
+   ],
+   [
+    -106.8065,
+    41.4545
+   ]
+  ]
+ },
+ {
+  "id": "happyjack",
+  "name": "Happy Jack Road",
+  "road": "WY 210",
+  "about": "Granite outcrops between Cheyenne and Laramie",
+  "winter": false,
+  "via": [
+   [
+    -104.89,
+    41.1525
+   ],
+   [
+    -105.23,
+    41.1608
+   ],
+   [
+    -105.446,
+    41.238
+   ]
+  ]
+ },
+ {
+  "id": "mirror",
+  "name": "Mirror Lake Highway",
+  "road": "UT 150",
+  "about": "High lakes and forest in the Uinta mountains",
+  "winter": true,
+  "via": [
+   [
+    -110.83,
+    40.93
+   ],
+   [
+    -110.9005,
+    40.6886
+   ],
+   [
+    -111.2807,
+    40.643
+   ]
+  ]
+ },
+ {
+  "id": "gorge",
+  "name": "Flaming Gorge",
+  "road": "WY 530, UT 44",
+  "about": "Red canyons above the reservoir",
+  "winter": false,
+  "via": [
+   [
+    -109.52,
+    41.25
+   ],
+   [
+    -109.72,
+    40.99
+   ],
+   [
+    -109.45,
+    40.865
+   ],
+   [
+    -109.528,
+    40.456
+   ]
+  ]
+ },
+ {
+  "id": "peak",
+  "name": "Peak to Peak",
+  "road": "CO 7, CO 72, CO 119",
+  "about": "Mountain towns below the Front Range peaks",
+  "winter": false,
+  "via": [
+   [
+    -105.5217,
+    40.3772
+   ],
+   [
+    -105.5111,
+    39.9614
+   ],
+   [
+    -105.494,
+    39.797
+   ]
+  ]
+ },
+ {
+  "id": "trailridge",
+  "name": "Trail Ridge Road",
+  "road": "US 34",
+  "about": "Over Rocky Mountain National Park. Park entry fee",
+  "winter": true,
+  "via": [
+   [
+    -105.58,
+    40.38
+   ],
+   [
+    -105.754,
+    40.4413
+   ],
+   [
+    -105.823,
+    40.252
+   ]
+  ]
+ },
+ {
+  "id": "independence",
+  "name": "Independence Pass",
+  "road": "CO 82",
+  "about": "Narrow, steep pass to Aspen",
+  "winter": true,
+  "via": [
+   [
+    -106.38,
+    39.082
+   ],
+   [
+    -106.5645,
+    39.1086
+   ],
+   [
+    -106.8175,
+    39.1911
+   ]
+  ]
+ },
+ {
+  "id": "toprockies",
+  "name": "Top of the Rockies",
+  "road": "US 24, CO 91",
+  "about": "Past Leadville, the highest city in the US",
+  "winter": false,
+  "via": [
+   [
+    -106.43,
+    39.586
+   ],
+   [
+    -106.2925,
+    39.2508
+   ],
+   [
+    -106.187,
+    39.367
+   ],
+   [
+    -106.15,
+    39.502
+   ]
+  ]
+ },
+ {
+  "id": "river128",
+  "name": "Colorado River canyon",
+  "road": "UT 128",
+  "about": "Red cliffs along the river to Moab",
+  "winter": false,
+  "via": [
+   [
+    -109.305,
+    38.97
+   ],
+   [
+    -109.3075,
+    38.8115
+   ],
+   [
+    -109.5705,
+    38.6035
+   ]
+  ]
+ },
+ {
+  "id": "byway12",
+  "name": "Scenic Byway 12",
+  "road": "UT 12",
+  "about": "Slickrock country past Bryce Canyon",
+  "winter": false,
+  "via": [
+   [
+    -112.43,
+    37.74
+   ],
+   [
+    -111.601,
+    37.77
+   ],
+   [
+    -111.42,
+    38.299
+   ]
+  ]
+ },
+ {
+  "id": "nebo",
+  "name": "Mount Nebo Loop",
+  "road": "Forest road 015",
+  "about": "Mountain overlooks above the valley",
+  "winter": true,
+  "via": [
+   [
+    -111.732,
+    40.044
+   ],
+   [
+    -111.643,
+    39.93
+   ],
+   [
+    -111.684,
+    39.817
+   ],
+   [
+    -111.836,
+    39.71
+   ]
+  ]
+ },
+ {
+  "id": "oakcreek",
+  "name": "Oak Creek Canyon",
+  "road": "AZ 89A, AZ 179",
+  "about": "Winding canyon road through Sedona",
+  "winter": false,
+  "via": [
+   [
+    -111.652,
+    35.19
+   ],
+   [
+    -111.761,
+    34.8697
+   ],
+   [
+    -111.766,
+    34.67
+   ]
+  ]
+ },
+ {
+  "id": "columbia",
+  "name": "Historic Columbia River Highway",
+  "road": "US 30",
+  "about": "Waterfalls above the Columbia River",
+  "winter": false,
+  "via": [
+   [
+    -122.38,
+    45.539
+   ],
+   [
+    -122.2445,
+    45.5396
+   ],
+   [
+    -122.116,
+    45.577
+   ],
+   [
+    -122.05,
+    45.604
+   ]
+  ]
+ },
+ {
+  "id": "badlands",
+  "name": "Badlands Loop",
+  "road": "SD 240",
+  "about": "Through Badlands National Park. Park entry fee",
+  "winter": false,
+  "via": [
+   [
+    -101.9,
+    43.833
+   ],
+   [
+    -101.94,
+    43.749
+   ],
+   [
+    -102.236,
+    43.873
+   ],
+   [
+    -102.241,
+    43.99
+   ]
+  ]
+ }
+]

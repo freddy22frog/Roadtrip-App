@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Screen } from '../components/Screen';
 import { Btn, Notice, RiskTag, Txt } from '../components/ui';
+import { groupStops, stopName } from '../domain/detours';
 import { arrival, readTripFile, type TripFile } from '../domain/share';
 import { clock, duration, monthDay, weekday } from '../domain/time';
 import { buildTimeline, toSegments, worstOf, zoneAt } from '../domain/timeline';
@@ -95,11 +96,12 @@ function TripPreview({ file }: { file: Extract<TripFile, { kind: 'trip' }> }) {
       {note ? <Notice level={null}>{note}</Notice> : null}
       <View style={[s.box, { backgroundColor: t.raise }]}>
         <Line a="Leave" b={day(trip.depart, zone)} />
-        {trip.stops.map((x, i) => {
+        {groupStops(trip.stops).map(([x]) => {
+          const i = trip.stops.indexOf(x);
           const eta = seen?.timeline.stopEta[i];
           const there = seen && forecast ? zoneAt(seen.timeline, forecast.route.stopMi[i]) : zone;
           const stay = x.minutes ? `, stay ${duration(x.minutes * 60)}` : '';
-          return <Line key={x.id} a={x.place.name} b={eta ? `${weekday(eta, there)} ${clock(eta, there)}${stay}` : stay.slice(2) || 'Stop'} />;
+          return <Line key={x.id} a={stopName(x)} b={eta ? `${weekday(eta, there)} ${clock(eta, there)}${stay}` : stay.slice(2) || 'Stop'} />;
         })}
         {seen ? <Line a="Arrive about" b={day(seen.timeline.arrive, trip.to.timeZone)} /> : null}
         <Line a="Vehicle" b={vehicle.name} />

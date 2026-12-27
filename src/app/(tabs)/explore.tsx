@@ -2,6 +2,7 @@ import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BYWAYS, DetourCard, withDetour } from '../../components/explore/Detours';
 import { Filters } from '../../components/explore/Filters';
 import { Flash, miles, NavSheet, PlaceRow, useLinks } from '../../components/explore/parts';
 import { Potty } from '../../components/explore/Potty';
@@ -11,6 +12,7 @@ import { markOf, placeIcon } from '../../components/marks';
 import { TripMap } from '../../components/TripMap';
 import { Btn, Chip, Grip, Icon, IconBtn, Notice, Tab, Txt } from '../../components/ui';
 import type { Along } from '../../domain/corridor';
+import { type Nearby, nearbyByways, removeDetour } from '../../domain/detours';
 import { areaPrice, gradeFor, GRADES } from '../../domain/fuelAreas';
 import { filterText } from '../../domain/filters';
 import { pointAt } from '../../domain/geo';
@@ -31,7 +33,7 @@ import { explain } from '../../services/http';
 import { useTheme } from '../../theme';
 import { type Option, useTrip } from '../../trip';
 
-const TABS = [['fuel', 'Fuel', 'fuel'], ['stay', 'Stay', 'stay'], ['food', 'Food', 'food'], ['sights', 'Sights', 'sight'], ['rest', 'Rest Areas', 'rest']] as const;
+const TABS = [['fuel', 'Fuel', 'fuel'], ['stay', 'Stay', 'stay'], ['food', 'Food', 'food'], ['sights', 'Sights', 'sight'], ['detours', 'Detours', 'scenic'], ['rest', 'Rest Areas', 'rest']] as const;
 type TabKey = (typeof TABS)[number][0];
 const STOP_MIN = { fuel: 10, charge: 30, rest: 15, toilet: 10, stay: 600, food: 45, sight: 30, exit: 0 } as const;
 const stopMin = (p: FoundPlace) => (p.type === 'Museum' || p.type === 'Zoo' || p.type === 'Aquarium' || p.type === 'Theme park' ? 60 : p.type === 'Viewpoint' ? 20 : STOP_MIN[p.kind]);
@@ -44,7 +46,8 @@ type Row =
   | { t: 'place'; key: string; x: Along }
   | { t: 'more'; key: string; group: string; n: number }
   | { t: 'gap'; key: string; from: number; to: number }
-  | { t: 'hotel'; key: string; h: Hotel };
+  | { t: 'hotel'; key: string; h: Hotel }
+  | { t: 'detour'; key: string; d: Nearby };
 /** What the last tap did, so it can be explained and undone */
 type Done = { text: string; before: Stop[]; route: string; leave?: number; zone?: string };
 
@@ -96,8 +99,12 @@ export default function Explore() {
   const { stops } = plan;
   const isStop = (at: LngLat) => stops.some((s) => samePoint(s.place, at));
 
+  const detours = useMemo(() => (option && tab === 'detours' ? nearbyByways(option.route, BYWAYS, stops).filter((d) => d.taken || d.to > position.mi) : []), [option, tab, stops, position.mi]);
+  /** Lists that come from the map servers */
+  const searched = tab !== 'stay' && tab !== 'detours';
+
   const visible = useMemo(() => {
-    if (tab === 'stay') return [];
+    if (!searched) return [];
     const ahead = source.all.filter((x) => x.mi > position.mi - 0.5);
     if (tab === 'rest') return ahead.filter((x) => x.place.kind === 'rest' || x.place.kind === 'toilet');
     if (tab === 'food') return ahead.filter((x) => x.place.kind === 'food');
@@ -106,16 +113,18 @@ export default function Explore() {
     return ahead.filter(({ place: p }) => p.kind === 'fuel' && (!isMemberOnly(p) || choices.members.includes(p.brand!))
       && (!choices.truckStops || p.truckStop) && (!choices.onlyStars || choices.stars.includes(p.brand ?? '')) && (!large || (p.truckStop && p.trucks !== false) || p.trucks === true)
       && (grade !== 'diesel' || p.diesel !== false || p.truckStop));
-  }, [tab, source.all, position.mi, ev, choices, large, grade]);
+  }, [tab, searched, source.all, position.mi, ev, choices, large, grade]);
 
-  const missing = useMemo(() => (source.ready ? source.missing.filter(([, b]) => b > position.mi) : []), [source.ready, source.missing, position.mi]);
+  const missing = useMemo(() => (searched && source.ready ? source.missing.filter(([, b]) => b > position.mi) : []), [searched, source.ready, source.missing, position.mi]);
   const rows = useMemo(() => (option ? buildRows(visible, missing, option, opened, choices.stars, tab === 'fuel' && !ev && prices.state === 'ok' ? { grade, rows: prices.rows } : null) : []),
     [visible, missing, option, opened, choices.stars, tab, ev, prices, grade]);
 
   const hotels = useMemo(() => stay.hotels.filter((h) => !family || (family === 'Independent' ? !h.place.brand : h.place.brand === family)), [stay.hotels, family]);
   const families = useMemo(() => [...new Set(stay.hotels.map((h) => h.place.brand ?? 'Independent'))].sort((a, b) => Number(a === 'Independent') - Number(b === 'Independent') || a.localeCompare(b)), [stay.hotels]);
-  const marks = useMemo(() => (tab === 'stay' ? hotels.map((h) => markOf(h.place.id, h.place, picked)) : visible.map((x) => markOf(x.key, x.place, picked))), [tab, hotels, visible, picked]);
-  const look = tab === 'stay' ? hotels.find((h) => h.place.id === picked)?.place.at ?? town?.at ?? null : visible.find((x) => x.key === picked)?.place.at ?? null;
+  const middle = (d: Nearby) => d.via[Math.floor(d.via.length / 2)];
+  const marks = useMemo(() => (tab === 'detours' ? detours.map((d) => ({ key: d.byway.id, at: middle(d), on: d.byway.id === picked, name: d.byway.name, icon: 'scenic' as const })) : tab === 'stay' ? hotels.map((h) => markOf(h.place.id, h.place, picked)) : visible.map((x) => markOf(x.key, x.place, picked))), [tab, hotels, visible, detours, picked]);
+  const chosenDetour = detours.find((d) => d.byway.id === picked);
+  const look = tab === 'detours' ? (chosenDetour ? middle(chosenDetour) : null) : tab === 'stay' ? hotels.find((h) => h.place.id === picked)?.place.at ?? town?.at ?? null : visible.find((x) => x.key === picked)?.place.at ?? null;
   const stopPoints = useMemo(() => stops.map((x): LngLat => [x.place.lng, x.place.lat]), [stops]);
   const padding = useMemo(() => ({ top: inset.top, bottom: full && tapped && picked ? cardH : 0 }), [inset.top, full, tapped, picked, cardH]);
   useFocusEffect(useCallback(() => {
@@ -177,9 +186,9 @@ export default function Explore() {
   const ahead = road.missing.find(([, b]) => b > position.mi);
   const openPotty = () => { setSheet('potty'); if (position.how !== 'gps') void locate(); };
 
-  const count = tab === 'stay' ? hotels.length : visible.length;
-  const noun = tab === 'stay' ? ['place to stay', 'places to stay'] : tab === 'food' ? ['place to eat ahead', 'places to eat ahead'] : tab === 'sights' ? ['sight ahead', 'sights ahead'] : tab === 'rest' ? ['rest stop ahead', 'rest stops ahead'] : ev ? ['fast charger ahead', 'fast chargers ahead'] : ['station ahead', 'stations ahead'];
-  const countText = tab === 'stay' && stay.loading ? 'Looking for hotels' : tab !== 'stay' && !source.ready ? 'Opening saved places' : `${count} ${noun[count === 1 ? 0 : 1]}${tab !== 'stay' && missing.length ? ' so far' : ''}`;
+  const count = tab === 'detours' ? detours.length : tab === 'stay' ? hotels.length : visible.length;
+  const noun = tab === 'detours' ? ['scenic detour near your route', 'scenic detours near your route'] : tab === 'stay' ? ['place to stay', 'places to stay'] : tab === 'food' ? ['place to eat ahead', 'places to eat ahead'] : tab === 'sights' ? ['sight ahead', 'sights ahead'] : tab === 'rest' ? ['rest stop ahead', 'rest stops ahead'] : ev ? ['fast charger ahead', 'fast chargers ahead'] : ['station ahead', 'stations ahead'];
+  const countText = tab === 'stay' && stay.loading ? 'Looking for hotels' : searched && !source.ready ? 'Opening saved places' : `${count} ${noun[count === 1 ? 0 : 1]}${missing.length ? ' so far' : ''}`;
   const end = `Arrive ${days ? `${weekday(timeline.arrive, zone(option.route.miles))} ` : ''}${clock(timeline.arrive, zone(option.route.miles))}`;
   const starsEmpty = tab === 'fuel' && choices.onlyStars && !choices.stars.length;
   const filtered = tab === 'fuel' && !ev && (choices.onlyStars || choices.truckStops || large);
@@ -207,7 +216,7 @@ export default function Explore() {
           <Txt size={17} weight={700}>{countText}</Txt>
           <Txt size={14} muted>{tab === 'stay' ? end : `${where}. ${end}`}</Txt>
         </View>
-        {tab === 'stay' ? null : locating && sheet !== 'potty' ? <View accessible accessibilityLabel="Finding your location" style={s.busy}><ActivityIndicator color={t.act} /></View>
+        {!searched ? null : locating && sheet !== 'potty' ? <View accessible accessibilityLabel="Finding your location" style={s.busy}><ActivityIndicator color={t.act} /></View>
           : <IconBtn name="locate" label="Use my location" onPress={() => void locate()} />}
       </View>
       {tab === 'fuel' ? (
@@ -215,9 +224,9 @@ export default function Explore() {
           <Icon name="filter" size={20} /><Txt size={15} weight={600} style={{ flex: 1 }}>{filters}</Txt><Txt size={15} weight={600} color={t.act}>Filters</Txt>
         </Pressable>
       ) : null}
-      {position.problem && !sheet && tab !== 'stay' ? <Notice level={null}>{{ denied: 'Location was not allowed, so your position is a guess.', blocked: 'Location is turned off for this app. You can allow it in Android settings.', off: "This phone's location is turned off.", slow: "Your location couldn't be found. Try again with a clearer view of the sky." }[position.problem]}</Notice> : null}
-      {tab !== 'stay' && source.searching ? <View style={s.line}><ActivityIndicator color={t.act} /><Txt size={14} style={{ flex: 1 }}>{`Searching mile ${Math.round(source.searching[0])} to ${Math.round(source.searching[1])}. The free map server can take a while.`}</Txt></View> : null}
-      {tab !== 'stay' && source.error ? <Notice level={2}><Txt size={15}>{explain(source.error)}</Txt>{source.all.length ? <Txt size={15}>What&apos;s already saved still shows.</Txt> : null}<Btn quiet label="Try again" onPress={source.retry} /></Notice> : null}
+      {position.problem && !sheet && searched ? <Notice level={null}>{{ denied: 'Location was not allowed, so your position is a guess.', blocked: 'Location is turned off for this app. You can allow it in Android settings.', off: "This phone's location is turned off.", slow: "Your location couldn't be found. Try again with a clearer view of the sky." }[position.problem]}</Notice> : null}
+      {searched && source.searching ? <View style={s.line}><ActivityIndicator color={t.act} /><Txt size={14} style={{ flex: 1 }}>{`Searching mile ${Math.round(source.searching[0])} to ${Math.round(source.searching[1])}. The free map server can take a while.`}</Txt></View> : null}
+      {searched && source.error ? <Notice level={2}><Txt size={15}>{explain(source.error)}</Txt>{source.all.length ? <Txt size={15}>What&apos;s already saved still shows.</Txt> : null}<Btn quiet label="Try again" onPress={source.retry} /></Notice> : null}
       {tab === 'stay' && stay.error ? <Notice level={2}><Txt size={15}>{explain(stay.error)}</Txt><Txt size={15}>Check rates still works for this town.</Txt><Btn quiet label="Try again" onPress={stay.retry} /></Notice> : null}
       {tab === 'fuel' && !ev && prices.state === 'error' ? <Txt size={14} muted>Area price averages couldn&apos;t load.</Txt> : null}
       {linkNotice}
@@ -266,16 +275,21 @@ export default function Explore() {
     );
   };
   const tappedHotel = tapped && tab === 'stay' ? hotels.find((h) => h.place.id === picked) : undefined;
-  const tappedStop = tapped && tab !== 'stay' ? visible.find((x) => x.key === picked) : undefined;
-  const top = tappedHotel ?? tappedStop;
-  const topCard = top ? (
+  const tappedDetour = tapped && tab === 'detours' ? chosenDetour : undefined;
+  const tappedStop = tapped && searched ? visible.find((x) => x.key === picked) : undefined;
+  const detourCard = (d: Nearby, open: boolean, onPress: () => void) => (
+    <DetourCard d={d} option={option} trip={trip} open={open} selected={d.byway.id === picked} onPress={onPress}
+      onTake={() => change(withDetour(option, stops, d).stops, `${d.byway.name} added.`)} onRemove={() => change(removeDetour(stops, d.byway.id), `${d.byway.name} removed.`)} />
+  );
+  const topName = tappedHotel ? placeName(tappedHotel.place) : tappedStop ? placeName(tappedStop.place) : tappedDetour?.byway.name;
+  const topCard = topName ? (
     <View style={full ? undefined : { paddingBottom: 14 }}>
-      <Flash key={tapped} name={placeName(top.place)}>
+      <Flash key={tapped} name={topName}>
         <View style={[s.line, { justifyContent: 'space-between' }]}>
           <Txt size={14} weight={700} color={t.act}>{`Selected on map${tappedStop?.exit ? `, ${tappedStop.exit}` : ''}`}</Txt>
           <IconBtn name="close" label="Close selected place" onPress={() => pickRow(null)} />
         </View>
-        {tappedHotel ? hotelCard(tappedHotel) : tappedStop ? stopCard(tappedStop, true, () => pickRow(null)) : null}
+        {tappedHotel ? hotelCard(tappedHotel) : tappedStop ? stopCard(tappedStop, true, () => pickRow(null)) : tappedDetour ? detourCard(tappedDetour, true, () => pickRow(null)) : null}
       </Flash>
     </View>
   ) : null;
@@ -286,13 +300,17 @@ export default function Explore() {
     if (r.t === 'more') return <Btn quiet label={`Show ${r.n} more here`} style={{ marginVertical: 8 }} onPress={() => setOpened([...opened, r.group])} />;
     if (r.t === 'gap') return <View style={{ marginVertical: 8 }}><Notice level={null}>{`Mile ${Math.round(r.from)} to ${Math.round(r.to)} hasn't been searched yet`}</Notice></View>;
     if (r.t === 'hotel') return <View style={cardStyle(r.h.place.id === picked)}>{hotelCard(r.h)}</View>;
+    if (r.t === 'detour') {
+      const on = r.d.byway.id === picked;
+      return <View style={cardStyle(on)}>{detourCard(r.d, on && !tapped, () => pickRow(on && !tapped ? null : r.d.byway.id))}</View>;
+    }
     const { key } = r.x;
     const on = key === picked;
     // Its details are already open in the card at the top
     return <View style={cardStyle(on)}>{stopCard(r.x, on && !tapped, () => pickRow(on && !tapped ? null : key))}</View>;
   };
 
-  const data: Row[] = tab === 'stay' ? hotels.map((h) => ({ t: 'hotel', key: h.place.id, h })) : rows;
+  const data: Row[] = tab === 'detours' ? detours.map((d) => ({ t: 'detour', key: d.byway.id, d })) : tab === 'stay' ? hotels.map((h) => ({ t: 'hotel', key: h.place.id, h })) : rows;
   return (
     <View style={{ flex: 1, backgroundColor: t.sheet }}>
       <View style={full ? { flex: 1 } : { height: Math.round(height * 0.24) + inset.top }}>
@@ -313,13 +331,13 @@ export default function Explore() {
       {done ? <DoneNote done={done} loading={trip.loading} error={trip.error} route={trip.options[trip.index]?.route.name} end={end} noWeather={noWeather} onUndo={() => { trip.setStops(done.before); setDone(null); }} onClose={() => setDone(null)} /> : null}
       <View style={full ? { height: 0, overflow: 'hidden' } : { flex: 1 }} onLayout={(e) => { if (!full) setListH(e.nativeEvent.layout.height); }} importantForAccessibility={full ? 'no-hide-descendants' : 'auto'} aria-hidden={full}>
       <FlatList ref={list} key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={<>{full ? null : topCard}{header}</>} initialNumToRender={12} windowSize={9} style={full ? { height: listH, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
-        ListEmptyComponent={(tab === 'stay' ? stay.loading || stay.error : source.searching || !source.ready || missing.length) ? undefined : (
+        ListEmptyComponent={(tab === 'detours' ? undefined : tab === 'stay' ? stay.loading || stay.error : source.searching || !source.ready || missing.length) ? undefined : (
           <View style={{ gap: 12, paddingVertical: 20 }}>
-            <Txt muted style={{ textAlign: 'center' }}>{starsEmpty ? 'No favorite brands yet.' : filtered ? 'No stations match these filters ahead of you.' : tab === 'stay' ? 'No hotels are listed here. Check rates still searches the whole town.' : 'Nothing is listed ahead on this route.'}</Txt>
+            <Txt muted style={{ textAlign: 'center' }}>{starsEmpty ? 'No favorite brands yet.' : filtered ? 'No stations match these filters ahead of you.' : tab === 'detours' ? 'None of the built-in scenic byways is near the rest of this route.' : tab === 'stay' ? 'No hotels are listed here. Check rates still searches the whole town.' : 'Nothing is listed ahead on this route.'}</Txt>
             {filtered ? <Btn quiet label={starsEmpty ? 'Choose favorites' : 'Clear filters'} onPress={() => (starsEmpty ? router.push('/settings/gas') : choose({ onlyStars: false, truckStops: false, large: false }))} /> : null}
           </View>
         )}
-        ListFooterComponent={data.length ? <Txt size={13} muted style={{ paddingTop: 14 }}>{`${tab === 'fuel' && !ev && prices.state === 'ok' ? 'Averages come from the US Energy Information Administration. The pump price will differ. ' : ''}Places from OpenStreetMap. Some are missing or out of date.`}</Txt> : undefined} />
+        ListFooterComponent={data.length ? <Txt size={13} muted style={{ paddingTop: 14 }}>{`${tab === 'fuel' && !ev && prices.state === 'ok' ? 'Averages come from the US Energy Information Administration. The pump price will differ. ' : ''}${tab === 'detours' ? 'A short built-in list of well-known byways, mostly in the West.' : 'Places from OpenStreetMap. Some are missing or out of date.'}`}</Txt> : undefined} />
       </View>
       <View style={[s.foot, { borderColor: t.line }]}><Btn icon="potty" label="Potty Break" onPress={openPotty} /></View>
 

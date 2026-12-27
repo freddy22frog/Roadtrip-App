@@ -8,6 +8,7 @@ import { PlacePicker } from '../../components/PlacePicker';
 import { TripMap } from '../../components/TripMap';
 import { Input } from '../../components/Screen';
 import { Btn, Grip, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Txt } from '../../components/ui';
+import { groupStops, stopName } from '../../domain/detours';
 import { clock, dayNumber, duration, monthDay, weekday, zoneName } from '../../domain/time';
 import { worstOf, zoneAt } from '../../domain/timeline';
 import { townNear } from '../../domain/towns';
@@ -122,7 +123,10 @@ export default function TripScreen() {
 
   const change = (f: () => void) => { setFocus(null); f(); };
   const nameIt = () => { setSending(false); setNaming(`${from?.name} to ${to?.name}`); };
-  const stopCount = stops.length ? `, ${stops.length} ${stops.length === 1 ? 'stop' : 'stops'}` : '';
+  const groups = groupStops(stops);
+  const own = groups.filter((g) => !g[0].detour).length;
+  const scenic = groups.length - own;
+  const stopCount = `${own ? `, ${own} ${own === 1 ? 'stop' : 'stops'}` : ''}${scenic ? `, ${scenic} ${scenic === 1 ? 'detour' : 'detours'}` : ''}`;
   const leaveText = `${weekday(depart, zone)}, ${monthDay(depart, zone)}, ${clock(depart, zone)}`;
 
   return (
@@ -147,7 +151,7 @@ export default function TripScreen() {
           ) : <View style={{ flex: 1 }}>
             <Field label="From" value={from ? label(from) : 'Choose start'} onPress={() => setPicking('from')} empty={!from} />
             <View style={{ height: 1, backgroundColor: t.line }} />
-            <Field label="Stops" value={stops.length ? stops.map((x) => x.place.name).join(', ') : 'Add a stop'} onPress={() => (stops.length ? router.push('/stops') : setPicking('stop'))} empty={!stops.length} action={stops.length ? 'Edit' : undefined} />
+            <Field label="Stops" value={stops.length ? groupStops(stops).map((g) => stopName(g[0])).join(', ') : 'Add a stop'} onPress={() => (stops.length ? router.push('/stops') : setPicking('stop'))} empty={!stops.length} action={stops.length ? 'Edit' : undefined} />
             <View style={{ height: 1, backgroundColor: t.line }} />
             <Field label="To" value={to ? label(to) : 'Choose destination'} onPress={() => setPicking('to')} empty={!to} />
             <View style={{ height: 1, backgroundColor: t.line }} />
@@ -372,14 +376,15 @@ function Stops({ trip, option }: { trip: Trip; option: Option }) {
   return (
     <View style={{ gap: 8 }}>
       <Txt size={18} weight={700} accessibilityRole="header">Stops</Txt>
-      {trip.plan.stops.map((x, i) => {
+      {groupStops(trip.plan.stops).map(([x]) => {
+        const i = trip.plan.stops.indexOf(x);
         const mi = route.stopMi[i] ?? 0;
         const eta = timeline.stopEta[i];
         return (
           <View key={x.id} style={[s.seg, { borderColor: t.line }]}>
             <View style={{ flex: 1 }}>
-              <Txt weight={700}>{x.place.name}</Txt>
-              <Txt size={14} muted>{`Mile ${Math.round(mi)}${x.minutes ? `, stay ${duration(x.minutes * 60)}` : ''}`}</Txt>
+              <Txt weight={700}>{stopName(x)}</Txt>
+              <Txt size={14} muted>{`${x.detour ? 'Scenic detour. ' : ''}Mile ${Math.round(mi)}${x.minutes ? `, stay ${duration(x.minutes * 60)}` : ''}`}</Txt>
             </View>
             {eta ? <Txt size={14} muted>{`${weekday(eta, zoneAt(timeline, mi))} ${clock(eta, zoneAt(timeline, mi))}`}</Txt> : null}
           </View>

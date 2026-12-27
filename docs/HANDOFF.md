@@ -3,7 +3,7 @@
 Written December 27, 2026. Read this first, then only the files you need. Update it when you finish a version.
 
 ## Where things stand
-Android weather and road trip app, built with Expo SDK 58, React Native 0.88 and TypeScript. No server of its own: the phone calls free public services. The owner tested **0.4.3** on the phone and said it seemed to work fine. **0.5.0 is in progress**: Food and Sights are built, Kids' breaks and Detours are left for later sessions. iOS is postponed.
+Android weather and road trip app, built with Expo SDK 58, React Native 0.88 and TypeScript. No server of its own: the phone calls free public services. The owner tested **0.4.3** on the phone and said it seemed to work fine. **0.5.x is in progress**: Food, Sights and scenic detours are built, Kids' breaks are left. iOS is postponed.
 
 The [README](../README.md) lists every feature and the code layout. [AGENTS.md](../AGENTS.md) has the Expo rules.
 
@@ -16,13 +16,17 @@ The [README](../README.md) lists every feature and the code layout. [AGENTS.md](
 
 Two plans await the owner's answer: [road conditions](plans/road-conditions.md) and [weather and traffic](plans/weather-and-traffic.md).
 
+## 0.5.2: scenic detours
+Explore > Detours lists roads from `src/data/byways.json` (14, mostly western) whose ends are within 30 miles of the route. Opening one routes and forecasts the trip both ways. Taking it adds the road's points as stops with `minutes: 0` and a `detour` id; lists show them as one entry, and the Maps link sends them as waypoints.
+- Each road was routed once on the route service and its road names checked. Descriptions and the winter-closure flags are from general knowledge, not an official source. Only WY 130 and UT 150 closures were searched.
+- Not done: dirt-road or vehicle-size warnings, park fees beyond the note, byways elsewhere in the country, restoring dropped stops when a detour is removed (Undo does, right after adding).
+
 ## What's left of 0.5.0
 Approved mockup: [04-explore.html](mockups/04-explore.html), with sample data. It's older than the app, so where they differ, follow the app.
 
 | Part | What the owner approved |
 |---|---|
 | **Kids' breaks** | A "Kids aboard" switch in the Potty Break sheet: "Plan breaks before anyone gets desperate". Longest time between breaks is 60, 90 or 120 min, starting at 90. It adds stops, gas stations first, and says when a stretch has no restroom within the limit. If current stops already cover it, it says so |
-| **Detours** | Scenic roads that leave the route and rejoin it. Compares time, miles and risk with the main road, then "Take this detour" or "Remove detour". Marks roads that usually close in winter |
 
 Show the owner a short plan and wait for approval before writing code.
 
@@ -31,11 +35,6 @@ Show the owner a short plan and wait for approval before writing code.
 - The mockup's `plan` function has the approach: from the last break, take the farthest good restroom inside the limit, with a bonus for gas and for a confirmed restroom. Existing stops restart the clock.
 - Planned breaks must be told apart from the owner's own stops, so changing the limit replaces only them. A new field on `Stop` must also survive saving, sharing and backup: check `src/domain/share.ts` and `trips.ts`, and that older files still open.
 - Put the logic in `src/domain` with unit tests.
-
-**Detours**
-- Test OpenStreetMap's coverage of scenic roads (`scenic=yes`, byway route relations) first. If it's thin, propose a small built-in list of well-known byways.
-- A detour can probably be one or two stops of 0 minutes that pull the route onto the road, using `trip.setStops`. The route service then gives real time, miles and weather.
-- With any stop added, other route choices disappear. That's how the app already works.
 
 ## Decisions already made
 - **Free services only, no payment card.** So no Google Places, live pump prices, or hotel ratings. Google's terms also don't allow its places on this map.

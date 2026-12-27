@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { groupStops } from '../domain/detours';
 import { googleTrip, wazeDirections } from '../domain/links';
 import { clock, monthDay, weekday } from '../domain/time';
 import type { Place, Stop } from '../domain/types';
@@ -20,6 +21,8 @@ export function StartTrip({ to, stops, stopEta, depart, arrive, zone, onLeaveNow
   const skipped = stops.length - left.length;
   const places = [...left.map((s) => s.place), to];
   const parts = googleTrip(places);
+  // A scenic detour is several points, but one thing you added
+  const count = groupStops(left).length;
   return (
     <Sheet title="Send to Maps/Waze" onClose={onClose}>
       {Math.abs(depart - now) > 300 ? (
@@ -29,7 +32,7 @@ export function StartTrip({ to, stops, stopEta, depart, arrive, zone, onLeaveNow
         </Notice>
       ) : null}
       {parts.map((url, i) => <Btn key={url} quiet={i > 0} icon="open" label={parts.length > 1 ? `Google Maps, part ${i + 1} of ${parts.length}` : 'Google Maps'} onPress={() => go(url)} />)}
-      <Txt size={14} muted>{`${left.length ? `Goes through your ${left.length === 1 ? 'stop' : `${left.length} stops`}, then ` : 'Goes '}to ${to.name}.${skipped ? ` Leaves out ${skipped === 1 ? 'a stop' : `${skipped} stops`} you should have passed by now. Not on the road yet? Tap I'm leaving now.` : ''}`}</Txt>
+      <Txt size={14} muted>{`${left.length ? `Goes through your ${count === 1 ? 'stop' : `${count} stops`}, then ` : 'Goes '}to ${to.name}.${skipped ? ` Leaves out ${skipped === 1 ? 'a stop' : `${skipped} stops`} you should have passed by now. Not on the road yet? Tap I'm leaving now.` : ''}`}</Txt>
       {places.map((p, i) => <Btn key={`${i}${p.lat}`} quiet icon="open" label={`Waze to ${p.name}`} onPress={() => go(wazeDirections([p.lng, p.lat]))} />)}
       {notice}
       <Txt size={14} muted>{`${left.length ? 'Waze takes one place at a time, so come back here at each stop. ' : ''}These apps choose their own roads, which can differ from the route and weather shown here.`}</Txt>

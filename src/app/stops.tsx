@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { PlacePicker } from '../components/PlacePicker';
 import { Screen, useBack } from '../components/Screen';
 import { Btn, IconBtn, Txt } from '../components/ui';
+import { groupStops, stopName } from '../domain/detours';
 import { duration } from '../domain/time';
 import { addStop, move } from '../domain/trips';
 import type { Stop } from '../domain/types';
@@ -28,17 +29,23 @@ export default function Stops() {
   return (
     <Screen title="Stops" footer={<Btn label="Done" onPress={back} />}>
       <Txt muted>{from ? `Start: ${from.name}` : 'Start not chosen yet'}</Txt>
-      {stops.map((x, i) => (
+      {groupStops(stops).map((group, i, groups) => {
+        const x = group[0];
+        const name = stopName(x);
+        const shift = (to: number) => setStops(move(groups, i, to).flat());
+        return (
         <View key={x.id} style={[s.stop, { borderColor: t.line }]}>
           <View style={s.row}>
             <View style={{ flex: 1 }}>
-              <Txt size={18} weight={700}>{x.place.name}</Txt>
-              <Txt size={14} muted>{`${x.place.region ? `${x.place.region}, ` : ''}${x.minutes ? `stay ${duration(x.minutes * 60)}` : 'no stay'}`}</Txt>
+              <Txt size={18} weight={700}>{name}</Txt>
+              <Txt size={14} muted>{x.detour ? 'Scenic detour' : `${x.place.region ? `${x.place.region}, ` : ''}${x.minutes ? `stay ${duration(x.minutes * 60)}` : 'no stay'}`}</Txt>
             </View>
-            <IconBtn name="up" label={`Move ${x.place.name} earlier`} disabled={i === 0} onPress={() => setStops((l) => move(l, i, i - 1))} />
-            <IconBtn name="down" label={`Move ${x.place.name} later`} disabled={i === stops.length - 1} onPress={() => setStops((l) => move(l, i, i + 1))} />
-            <IconBtn name="trash" label={`Remove ${x.place.name}`} onPress={() => setStops((l) => l.filter((y) => y.id !== x.id))} />
+            <IconBtn name="up" label={`Move ${name} earlier`} disabled={i === 0} onPress={() => shift(i - 1)} />
+            <IconBtn name="down" label={`Move ${name} later`} disabled={i === groups.length - 1} onPress={() => shift(i + 1)} />
+            <IconBtn name="trash" label={`Remove ${name}`} onPress={() => setStops((l) => l.filter((y) => !group.includes(y)))} />
           </View>
+          {x.detour ? null : (
+          <>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             {TIMES.map((m) => {
               const on = m === x.minutes;
@@ -54,8 +61,11 @@ export default function Stops() {
             <Btn quiet label="-15 min" onPress={() => change(x.id, x.minutes - 15)} style={{ flex: 1 }} />
             <Btn quiet label="+15 min" onPress={() => change(x.id, x.minutes + 15)} style={{ flex: 1 }} />
           </View>
+          </>
+          )}
         </View>
-      ))}
+        );
+      })}
       <Btn quiet label="Add a stop" onPress={() => setAdding(true)} />
       <Txt muted>{to ? `Destination: ${to.name}` : 'Destination not chosen yet'}</Txt>
       {stops.length ? <Txt size={14} muted>Trips with stops show one route. Overnight counts as 10 hours.</Txt> : null}

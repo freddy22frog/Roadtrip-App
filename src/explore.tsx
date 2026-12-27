@@ -217,7 +217,8 @@ export function useTowns(trip: Trip, option: Option | null, match: ReturnType<ty
       if (near && near.d < 8) return { ...near.t, mi, overnight };
       return { id: townId(spot), name: p.name.includes(',') ? townNear(spot, 15) ?? p.name : p.name, region: stateCode(p.region) ?? regionAt(spot) ?? p.region, at: spot, mi, overnight };
     };
-    const own = stops.map((s, i) => make(s.place, route.stopMi[i] ?? 0, s.minutes >= OVERNIGHT_MIN));
+    // A detour's points are only there to steer the route
+    const own = stops.flatMap((s, i) => (s.detour ? [] : [make(s.place, route.stopMi[i] ?? 0, s.minutes >= OVERNIGHT_MIN)]));
     const end = make(to, route.miles, false);
     const others = known.filter((t) => ![...own, end].some((o) => o.name === t.name || Math.abs(o.mi - t.mi) < 5));
     const towns = [...own.filter((o, i) => own.findIndex((x) => x.name === o.name) === i), ...others].sort((a, b) => a.mi - b.mi).concat(own.some((o) => o.name === end.name) ? [] : [end]);

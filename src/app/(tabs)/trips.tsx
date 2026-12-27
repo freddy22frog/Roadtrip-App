@@ -64,7 +64,7 @@ export default function Trips() {
             <View style={s.row}>
               <Pressable accessibilityRole="button" accessibilityLabel={`Open ${x.name}`} style={{ flex: 1 }} onPress={() => { void trip.openTrip(x); back(); }}>
                 <Txt size={18} weight={700}>{x.name}</Txt>
-                <Txt size={14} muted>{`${x.from.name} to ${x.to.name}${x.stops.length ? `, ${plural(x.stops.length, 'stop')}` : ''}`}</Txt>
+                <Txt size={14} muted>{`${x.from.name} to ${x.to.name}${x.stops.some((s) => !s.detour) ? `, ${plural(x.stops.filter((s) => !s.detour).length, 'stop')}` : ''}`}</Txt>
                 <Txt size={14} muted>{`${weekday(x.depart, zone)}, ${monthDay(x.depart, zone)} at ${clock(x.depart, zone)}`}</Txt>
               </Pressable>
               <Btn quiet label={more ? 'Close' : 'More'} onPress={() => { setExpanded(more ? null : x.id); setName(x.name); }} />

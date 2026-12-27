@@ -1,6 +1,6 @@
 # Road Trip
 
-Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.1.
+Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.2.
 
 ## Works now
 - Route between US or Canadian towns, with alternates, on a real map
@@ -17,8 +17,10 @@ Android app that colors a route by the weather forecast at the time you'd reach 
 - **Check rates:** opens Airbnb, Vrbo, Google Hotels or the hotel's site with the town, and dates and guests where the site accepts them
 - **Settings:** default vehicle, gas brands and memberships, travelers, day/night display, service keys, backup, risk colors, data sources, connection tests and the app version
 
+
+**Scenic detours** (Explore > Detours): well-known byways near your route, compared with the main road for time, miles and weather risk, then added or removed with one tap. High roads that usually close in winter are marked. The list is short and built in, mostly western states.
 ## Not in this version
-Google sign-in and sync (planned for v2), the departure chart, kids' breaks and detours in Explore (next), offline map background, PDF and 511. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop. Alerts don't cover Canada. Shared trips are copies, so send the file again after changes.
+Google sign-in and sync (planned for v2), the departure chart, kids' breaks in Explore (next), offline map background, PDF and 511. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop. Alerts don't cover Canada. Shared trips are copies, so send the file again after changes.
 
 ## Build on Windows
 1. Install Node 22, JDK 17 and Android Studio (with an Android SDK).

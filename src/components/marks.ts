@@ -2,7 +2,7 @@ import { distanceMi } from '../domain/geo';
 import { type FoundPlace, placeName } from '../domain/places';
 import type { LngLat } from '../domain/types';
 
-export type MarkIcon = 'fuel' | 'stay' | 'rest' | 'potty' | 'food' | 'sight';
+export type MarkIcon = 'fuel' | 'stay' | 'rest' | 'potty' | 'food' | 'sight' | 'scenic';
 export type Mark = { key: string; at: LngLat; on: boolean; name: string; icon: MarkIcon };
 
 export const placeIcon = (p: FoundPlace): MarkIcon => (p.kind === 'stay' || p.kind === 'rest' || p.kind === 'food' || p.kind === 'sight' ? p.kind : p.kind === 'toilet' ? 'potty' : 'fuel');

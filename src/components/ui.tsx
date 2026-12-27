@@ -53,6 +53,7 @@ const ICONS = {
   fuel: 'M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4M14 12h2a2 2 0 0 1 2 2v3a1.500 1.500 0 0 0 3 0V9l-3-3',
   stay: 'M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6M5.200 11a1.800 1.800 0 1 0 3.600 0a1.800 1.800 0 1 0-3.600 0',
   rest: 'M4 20V8M20 20V8M4 12h16M2 8h20M8 20v-4h8v4',
+  scenic: 'M2 19l7-11 4 6 3-4 6 9z',
   food: 'M6 3v6a2 2 0 0 0 4 0V3M8 3v18M17 3c-2 1-3 4-3 8h3v10',
   sight: 'M4 8h3l2-3h6l2 3h3v11H4zM8.500 13a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0',
   potty: 'M7 3v8h11a6 6 0 0 1-6 6H9.500L9 21h7M7 3H4v8h3l1.500 5',
@@ -167,7 +168,7 @@ export function Tab({ label, on, onPress, icon }: { label: string; on: boolean; 
 const s = StyleSheet.create({
   grip: { flexDirection: 'row', justifyContent: 'center', gap: 16, paddingVertical: 3 },
   arrow: { width: 88, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  tab: { flexGrow: 1, flexBasis: 'auto', minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 4, paddingVertical: 3, alignItems: 'center', justifyContent: 'center' },
+  tab: { flexGrow: 1, flexBasis: 'auto', minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 1, paddingVertical: 3, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 13, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
   btn: { minHeight: 50, borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
