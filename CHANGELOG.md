@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - Settings is now in the bottom menu
 - With stops, the swap button reorders them; Reverse the whole trip moved to the Stops screen

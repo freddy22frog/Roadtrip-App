@@ -12,9 +12,15 @@ An Android app that colors your route by the weather you'll meet **at the time y
 |:---:|:---:|
 | **Fuel**<br>Stations by where you'll pass them | **Stay**<br>Hotels, with links to check rates |
 
-<sub>Screenshots are from the browser preview with made-up weather. Version 0.5.7.</sub>
+<sub>Screenshots are from the browser preview with made-up weather. Version 0.6.0.</sub>
+
+| ![First-run setup](./docs/screenshots/06-setup.png) | ![Settings](./docs/screenshots/07-settings.png) |
+|:---:|:---:|
+| **First-run setup**<br>Vehicle, stops and driving habits | **Settings**<br>Change any of it later |
 
 ## Features
+- **First-run setup:** vehicle, memberships, favorite stops and driving habits, which you can skip or replay
+- **Daily driving limit:** suggests nights on the road
 - **Weather by arrival time:** risk colors, delays and official US weather alerts for each part of the route
 - **Fuel estimate:** gas stops and cost for the trip
 - **Best time to leave:** drag a slider colored by risk, or take the suggested time
@@ -79,7 +85,7 @@ Starting a new session? Read [docs/HANDOFF.md](docs/HANDOFF.md) first. Browser c
 - `src/services`: one file per outside service
 - `src/trip.tsx`: the current trip, saved trips and vehicles
 - `src/explore.tsx`: searches and choices for the Explore tab
-- `src/app`: screens, with the three tabs in `(tabs)`; `src/components`: shared pieces. `TripMap.web.tsx` is only for the browser preview
+- `src/app`: screens, with the four tabs in `(tabs)`; `src/components`: shared pieces. `TripMap.web.tsx` is only for the browser preview
 
 Trip and backup files are plain JSON, read and checked in `src/domain/share.ts`. Android opens them through `src/app/+native-intent.ts`.
 

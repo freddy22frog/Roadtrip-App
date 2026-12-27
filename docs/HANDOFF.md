@@ -3,6 +3,8 @@
 Written December 27, 2026. Read this first, then only the files you need. Update it when you finish a version.
 
 ## Where things stand
+**0.6.0** adds first-run setup (`app/onboarding.tsx`, `services/firstRun.ts`, choices in `explore.tsx`), a daily driving limit (`domain/overnight.ts`), day or night departure suggestions, a fuel estimate, and Settings as a fourth tab. Browser checks treat setup as done unless they open with `first: true`. Not tried on a phone.
+
 Android weather and road trip app, built with Expo SDK 58, React Native 0.88 and TypeScript. No server of its own: the phone calls free public services. The owner tested **0.4.3** on the phone and said it seemed to work fine. **0.5.x is in progress**: Food, Sights, scenic detours and kids' breaks are built. iOS is postponed.
 
 The [README](../README.md) lists every feature and the code layout. [AGENTS.md](../AGENTS.md) has the Expo rules.
