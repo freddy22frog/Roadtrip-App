@@ -1,5 +1,6 @@
 import { ActivityIndicator, Linking, View } from 'react-native';
 import { googleDirections, googleSearch } from '../../domain/links';
+import { BREAK_LIMITS, BREAK_MIN, type BreakPlan } from '../../domain/breaks';
 import { hoursText } from '../../domain/hours';
 import { placeName } from '../../domain/places';
 import { LONG_GAP, type Restroom } from '../../domain/restrooms';
@@ -7,13 +8,13 @@ import { clock } from '../../domain/time';
 import type { Position } from '../../explore';
 import { useTheme } from '../../theme';
 import { Sheet } from '../Sheet';
-import { Btn, Icon, Notice, Txt } from '../ui';
-import { useLinks } from './parts';
+import { Btn, Chip, Icon, Notice, Txt } from '../ui';
+import { SwitchRow, useLinks } from './parts';
 
-export function Potty({ list, position, place, zone, locating, searching, missingAhead, error, onRetry, onLocate, onClose }: {
+export function Potty({ list, position, place, zone, locating, searching, missingAhead, error, onRetry, onLocate, onClose, kids }: {
   list: Restroom[]; position: Position | null; place: string; zone: (mi: number) => string; locating: boolean; searching: boolean;
   /** The first unsearched mile ahead, or null when everything is loaded */
-  missingAhead: number | null; error: string | null; onRetry: () => void; onLocate: () => void; onClose: () => void;
+  missingAhead: number | null; error: string | null; onRetry: () => void; onLocate: () => void; onClose: () => void; kids: Kids;
 }) {
   const t = useTheme();
   const { go, notice } = useLinks();
@@ -53,6 +54,7 @@ export function Potty({ list, position, place, zone, locating, searching, missin
             </View>
           ))}
           {!shown.length && !holdFirst ? <Txt>No restrooms are listed ahead on this route.</Txt> : null}
+          <KidsAboard {...kids} list={list} zone={zone} />
           <Btn quiet icon="open" label="Search Google Maps near me" onPress={() => go(googleSearch('public restroom near me'))} />
           {notice}
           <Txt size={14} muted>{`${shown.length ? `Times are from ${clock(shown[0].arrive - shown[0].minutes * 60, zone(shown[0].mi))} and include the detour. ` : ''}"Likely" means a gas station with no restroom listed. Drivers: hand the phone to a passenger.`}</Txt>
@@ -61,6 +63,41 @@ export function Potty({ list, position, place, zone, locating, searching, missin
     </Sheet>
   );
 }
+type Kids = {
+  limit: number | null; onLimit: (minutes: number | null) => void; plan: BreakPlan | null;
+  /** Breaks already on the trip */
+  planned: number; onPlan: (breaks: Restroom[]) => void; busy: boolean;
+};
+
+function KidsAboard({ limit, onLimit, plan, planned, onPlan, busy, zone }: Kids & { list: Restroom[]; zone: (mi: number) => string }) {
+  const t = useTheme();
+  const n = plan?.breaks.length ?? 0;
+  return (
+    <View style={{ gap: 9, paddingTop: 12, borderTopWidth: 1, borderColor: t.line }}>
+      <SwitchRow label="Kids aboard" note="Plan breaks before anyone gets desperate" value={limit !== null} onChange={(v) => onLimit(v ? 90 : null)} />
+      {limit === null ? null : (
+        <>
+          <Txt weight={700}>Longest time between breaks</Txt>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {BREAK_LIMITS.map((m) => <Chip key={m} label={`${m} min`} on={limit === m} onPress={() => onLimit(m)} />)}
+          </View>
+          {!plan ? <Wait text="Opening saved places" /> : (
+            <>
+              {plan.breaks.map((r) => <Txt key={r.key} size={15}>{`${clock(r.arrive, zone(r.mi))}  ${placeName(r.place)}${r.exit ? `, ${r.exit}` : ''}`}</Txt>)}
+              {plan.gaps.map((g) => <Notice key={g.fromMi}><Txt>{`No restroom is listed for ${g.minutes} min of driving after mile ${Math.round(g.fromMi)}.`}</Txt></Notice>)}
+              {plan.unknown ? <Notice level={null}>Part of the road hasn&apos;t been searched yet, so breaks aren&apos;t planned there.</Notice> : null}
+              {!n && !plan.gaps.length && !plan.unknown ? <Txt>{`Your stops already keep every drive within ${limit} min.`}</Txt> : null}
+              {n ? <Btn busy={busy} label={`${planned ? 'Replace with' : 'Add'} ${n} ${n === 1 ? 'break' : 'breaks'}`} onPress={() => onPlan(plan.breaks)} /> : null}
+              {n ? <Txt size={13} muted>{`${BREAK_MIN} min each. Times don't count the breaks before them.`}</Txt> : null}
+            </>
+          )}
+          {planned ? <Btn quiet busy={busy} label="Remove planned breaks" onPress={() => onPlan([])} /> : null}
+        </>
+      )}
+    </View>
+  );
+}
+
 function Wait({ text }: { text: string }) {
   const t = useTheme();
   return <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 48 }}><ActivityIndicator color={t.act} /><Txt weight={600}>{text}</Txt></View>;

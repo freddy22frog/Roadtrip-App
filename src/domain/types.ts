@@ -34,6 +34,8 @@ export type Stop = {
   id: string; place: Place; minutes: number;
   /** Set on the points that pull the route onto a scenic byway, with the byway's id */
   detour?: string;
+  /** Set on a break planned for kids, which a new plan replaces */
+  kids?: boolean;
 };
 
 export type OfficialAlert = {

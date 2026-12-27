@@ -19,7 +19,8 @@ import { pointAt } from '../../domain/geo';
 import { hoursText } from '../../domain/hours';
 import { googleSearch, livePrice } from '../../domain/links';
 import { brandInfo, type FoundPlace, isMemberOnly, placeName } from '../../domain/places';
-import { restroomsAhead } from '../../domain/restrooms';
+import { BREAK_MIN, planBreaks } from '../../domain/breaks';
+import { type Restroom, restroomsAhead } from '../../domain/restrooms';
 import { atHour, clock, dayNumber, dayText, duration, weekday } from '../../domain/time';
 import { pieceAt, timeAt } from '../../domain/timeline';
 import { regionAt, townNear } from '../../domain/towns';
@@ -184,6 +185,23 @@ export default function Explore() {
   const here = townNear(pointAt(option.route, position.mi), 25) ?? plan.from?.name ?? '';
   const restrooms = sheet === 'potty' ? restroomsAhead(road.all, { mi: position.mi, miles: option.route.miles, now, drive: (mi) => driveSec(option, position.mi, mi), zone, missing: road.missing }) : [];
   const ahead = road.missing.find(([, b]) => b > position.mi);
+  /** Your own stops, without breaks planned earlier. Their miles are those of the route as it is now. */
+  const kept = stops.filter((x) => !x.kids);
+  const kids = sheet === 'potty' && choices.kids && road.ready ? planBreaks(restrooms, {
+    from: position.mi, miles: option.route.miles, limitMin: choices.kids, missing: road.missing,
+    stops: stops.flatMap((x, i) => (!x.kids && x.minutes > 0 && option.route.stopMi[i] !== undefined ? [option.route.stopMi[i]] : [])),
+    minutes: (a, b) => driveSec(option, a, b) / 60,
+  }) : null;
+  const setBreaks = (add: Restroom[]) => {
+    let list = kept;
+    let miles = option.route.stopMi.filter((_, i) => stops[i] && !stops[i].kids);
+    for (const r of add) {
+      list = withStop({ ...option, route: { ...option.route, stopMi: miles } }, list, r.place, r.mi, BREAK_MIN).map((x) => (list.includes(x) ? x : { ...x, kids: true }));
+      miles = [...miles, r.mi].sort((a, b) => a - b);
+    }
+    setSheet(null);
+    change(list, add.length ? `${add.length} ${add.length === 1 ? 'break' : 'breaks'} added.` : 'Planned breaks removed.');
+  };
   const openPotty = () => { setSheet('potty'); if (position.how !== 'gps') void locate(); };
 
   const count = tab === 'detours' ? detours.length : tab === 'stay' ? hotels.length : visible.length;
@@ -342,7 +360,8 @@ export default function Explore() {
       <View style={[s.foot, { borderColor: t.line }]}><Btn icon="potty" label="Potty Break" onPress={openPotty} /></View>
 
       {sheet === 'potty' ? <Potty list={restrooms} position={position} place={here} zone={zone} locating={locating} searching={!!road.searching || !road.ready} missingAhead={ahead ? Math.max(ahead[0], position.mi) : null}
-        error={road.error ? explain(road.error) : null} onRetry={road.retry} onLocate={() => void locate()} onClose={() => setSheet(null)} /> : null}
+        error={road.error ? explain(road.error) : null} onRetry={road.retry} onLocate={() => void locate()} onClose={() => setSheet(null)}
+        kids={{ limit: choices.kids, onLimit: (m) => choose({ kids: m }), plan: kids, planned: stops.length - kept.length, onPlan: setBreaks, busy: trip.loading }} /> : null}
       {sheet === 'filters' ? <Filters choices={choices} large={large} grade={grade} ev={ev} left={left} range={range} onLeft={setLeft} onChange={choose} onBrands={() => { setSheet(null); router.push('/settings/gas'); }} onClose={() => setSheet(null)} /> : null}
       {sheet === 'towns' ? (
         <Sheet title="Stay near" onClose={() => setSheet(null)}>

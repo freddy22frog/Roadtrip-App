@@ -29,8 +29,10 @@ export type Choices = {
   stars: string[]; members: string[]; truckStops: boolean; onlyStars: boolean;
   /** null follows the vehicle */
   large: boolean | null; grade: Grade | null; adults: number; children: number;
+  /** Longest drive between breaks with kids aboard, in minutes. null when they aren't. */
+  kids: number | null;
 };
-const DEFAULTS: Choices = { stars: [], members: [], truckStops: false, onlyStars: false, large: null, grade: null, adults: 2, children: 0 };
+const DEFAULTS: Choices = { stars: [], members: [], truckStops: false, onlyStars: false, large: null, grade: null, adults: 2, children: 0, kids: null };
 
 let chosen = DEFAULTS;
 let edits: Partial<Choices> = {};

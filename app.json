@@ -2,7 +2,7 @@
   "expo": {
     "name": "Road Trip",
     "slug": "roadtrip",
-    "version": "0.5.2",
+    "version": "0.5.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.roadtrip.weather",
-      "versionCode": 10,
+      "versionCode": 11,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"

@@ -3,7 +3,7 @@
 Written December 27, 2026. Read this first, then only the files you need. Update it when you finish a version.
 
 ## Where things stand
-Android weather and road trip app, built with Expo SDK 58, React Native 0.88 and TypeScript. No server of its own: the phone calls free public services. The owner tested **0.4.3** on the phone and said it seemed to work fine. **0.5.x is in progress**: Food, Sights and scenic detours are built, Kids' breaks are left. iOS is postponed.
+Android weather and road trip app, built with Expo SDK 58, React Native 0.88 and TypeScript. No server of its own: the phone calls free public services. The owner tested **0.4.3** on the phone and said it seemed to work fine. **0.5.x is in progress**: Food, Sights, scenic detours and kids' breaks are built. iOS is postponed.
 
 The [README](../README.md) lists every feature and the code layout. [AGENTS.md](../AGENTS.md) has the Expo rules.
 
@@ -21,20 +21,8 @@ Explore > Detours lists roads from `src/data/byways.json` (14, mostly western) w
 - Each road was routed once on the route service and its road names checked. Descriptions and the winter-closure flags are from general knowledge, not an official source. Only WY 130 and UT 150 closures were searched.
 - Not done: dirt-road or vehicle-size warnings, park fees beyond the note, byways elsewhere in the country, restoring dropped stops when a detour is removed (Undo does, right after adding).
 
-## What's left of 0.5.0
-Approved mockup: [04-explore.html](mockups/04-explore.html), with sample data. It's older than the app, so where they differ, follow the app.
-
-| Part | What the owner approved |
-|---|---|
-| **Kids' breaks** | A "Kids aboard" switch in the Potty Break sheet: "Plan breaks before anyone gets desperate". Longest time between breaks is 60, 90 or 120 min, starting at 90. It adds stops, gas stations first, and says when a stretch has no restroom within the limit. If current stops already cover it, it says so |
-
-Show the owner a short plan and wait for approval before writing code.
-
-**Kids' breaks**
-- Restrooms ahead come from `restroomsAhead` in `src/domain/restrooms.ts`. Driving time between two miles is `driveSec` in `src/explore.tsx`.
-- The mockup's `plan` function has the approach: from the last break, take the farthest good restroom inside the limit, with a bonus for gas and for a confirmed restroom. Existing stops restart the clock.
-- Planned breaks must be told apart from the owner's own stops, so changing the limit replaces only them. A new field on `Stop` must also survive saving, sharing and backup: check `src/domain/share.ts` and `trips.ts`, and that older files still open.
-- Put the logic in `src/domain` with unit tests.
+## 0.5.3: kids' breaks
+"Kids aboard" in the Potty Break sheet (`src/domain/breaks.ts`, saved as `choices.kids`). Planned breaks are stops with `kids: true`, so a new plan replaces only them; your stops with a stay restart the clock. Arrival times in the plan don't count the earlier breaks. 0.5.x as approved is now complete, pending the owner's phone test.
 
 ## Decisions already made
 - **Free services only, no payment card.** So no Google Places, live pump prices, or hotel ratings. Google's terms also don't allow its places on this map.
