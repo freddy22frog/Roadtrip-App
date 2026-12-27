@@ -12,6 +12,7 @@ import { TripMap } from '../../components/TripMap';
 import { Btn, Chip, Icon, IconBtn, Notice, Txt } from '../../components/ui';
 import type { Along } from '../../domain/corridor';
 import { areaPrice, gradeFor, GRADES } from '../../domain/fuelAreas';
+import { filterText } from '../../domain/filters';
 import { pointAt } from '../../domain/geo';
 import { hoursText } from '../../domain/hours';
 import { livePrice } from '../../domain/links';
@@ -35,7 +36,6 @@ type Tab = (typeof TABS)[number][0];
 const STOP_MIN = { fuel: 10, charge: 30, rest: 15, toilet: 10, stay: 600, exit: 0 } as const;
 const OVERNIGHT_MIN = 300;
 const PER_GROUP = 3;
-const LEFT = [[0.25, '1/4'], [0.5, '1/2'], [0.75, '3/4'], [1, 'Full']] as const;
 
 type Row =
   | { t: 'area'; key: string; text: string; price: string | null }
@@ -166,25 +166,12 @@ export default function Explore() {
   const starsEmpty = tab === 'fuel' && choices.onlyStars && !choices.stars.length;
   const filtered = tab === 'fuel' && !ev && (choices.onlyStars || choices.truckStops || large);
 
+  const filters = filterText({ ev, grade: GRADES.find((g) => g.id === grade)!.name, truckStops: choices.truckStops, onlyStars: choices.onlyStars, large, leftMi: left === null ? null : left * range });
+  const where = position.away !== null ? `You're about ${Math.round(position.away)} miles from this route` : position.how === 'gps' ? `From near ${here}, your location` : position.how === 'estimate' ? `From near ${here}, going by your departure time` : `From your start in ${here}`;
+
   const header = (
     <View style={{ gap: 10, paddingBottom: 4 }}>
       {option.weatherError && !trip.loading && !done ? <Notice level={2}><Txt size={15}>{`${noWeather ? "The forecast didn't load, so times leave out any weather delay." : 'Times use an older saved forecast.'} ${explain(option.weatherError)}`}</Txt><Btn quiet label="Get forecast again" onPress={trip.retry} /></Notice> : null}
-      {tab === 'fuel' && !ev ? (
-        <>
-          <View style={s.chips}>{GRADES.map((g) => <Chip key={g.id} grow label={g.name} on={g.id === grade} onPress={() => choose({ grade: g.id })} />)}</View>
-          <View style={[s.chips, { flexWrap: 'wrap' }]}>
-            <Chip label="Truck stops" on={choices.truckStops} onPress={() => choose({ truckStops: !choices.truckStops })} />
-            <Chip label="Favorites" on={choices.onlyStars} onPress={() => choose({ onlyStars: !choices.onlyStars })} />
-            <Chip label={large ? 'Filters: large vehicle' : 'Filters'} on={false} onPress={() => setSheet('filters')} />
-          </View>
-        </>
-      ) : null}
-      {tab === 'fuel' ? (
-        <View style={{ gap: 6 }}>
-          <Txt size={14} muted>{`${ev ? 'Charge' : 'Fuel'} left${left === null ? '. Choose one to mark what\'s past your range' : `: about ${Math.round(left * range)} miles`}`}</Txt>
-          <View style={s.chips}>{LEFT.map(([v, l]) => <Chip key={l} grow label={l} on={left === v} onPress={() => setLeft(left === v ? null : v)} />)}</View>
-        </View>
-      ) : null}
       {tab === 'stay' && town && night ? (
         <>
           <Pressable accessibilityRole="button" accessibilityLabel={`Stay near ${town.name}. Change town`} onPress={() => setSheet('towns')} style={({ pressed }) => [s.town, { backgroundColor: t.raise, opacity: pressed ? 0.7 : 1 }]}>
@@ -197,25 +184,23 @@ export default function Explore() {
             renderItem={({ item }) => <Chip label={item} on={(family ?? 'All') === item} onPress={() => setFamily(item === 'All' ? null : item)} />} /> : null}
         </>
       ) : null}
-      <View style={[s.line, { justifyContent: 'space-between' }]}>
-        <Txt size={14} weight={600}>{tab === 'stay' && stay.loading ? 'Looking for hotels' : tab !== 'stay' && !source.ready ? 'Opening saved places' : `${count} ${noun[count === 1 ? 0 : 1]}${tab !== 'stay' && missing.length ? ' so far' : ''}`}</Txt>
-        <Txt size={14} weight={700}>{end}</Txt>
-      </View>
-      {tab !== 'stay' ? (
-        <View style={[s.line, { justifyContent: 'space-between' }]}>
-          <Txt size={14} muted style={{ flex: 1 }}>{position.away !== null ? `You're about ${Math.round(position.away)} miles from this route` : position.how === 'gps' ? `From near ${here}, your location` : position.how === 'estimate' ? `From near ${here}, a guess from your departure time` : `From your start in ${here}`}</Txt>
-          <Btn quiet busy={locating && sheet !== 'potty'} label="Near me" onPress={() => void locate()} />
+      <View style={s.line}>
+        <View style={{ flex: 1 }}>
+          <Txt size={17} weight={700}>{tab === 'stay' && stay.loading ? 'Looking for hotels' : tab !== 'stay' && !source.ready ? 'Opening saved places' : `${count} ${noun[count === 1 ? 0 : 1]}${tab !== 'stay' && missing.length ? ' so far' : ''}`}</Txt>
+          <Txt size={14} muted>{tab === 'stay' ? end : `${where}. ${end}`}</Txt>
         </View>
+        {tab === 'stay' ? null : locating && sheet !== 'potty' ? <View accessible accessibilityLabel="Finding your location" style={s.busy}><ActivityIndicator color={t.act} /></View>
+          : <IconBtn name="locate" label="Use my location" onPress={() => void locate()} />}
+      </View>
+      {tab === 'fuel' ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Filters: ${filters}`} onPress={() => setSheet('filters')} style={({ pressed }) => [s.filter, { backgroundColor: t.raise, borderColor: t.line, opacity: pressed ? 0.7 : 1 }]}>
+          <Icon name="filter" size={20} /><Txt size={15} weight={600} style={{ flex: 1 }}>{filters}</Txt><Txt size={15} weight={600} color={t.act}>Filters</Txt>
+        </Pressable>
       ) : null}
       {position.problem && !sheet && tab !== 'stay' ? <Notice level={null}>{{ denied: 'Location was not allowed, so your position is a guess.', blocked: 'Location is turned off for this app. You can allow it in Android settings.', off: "This phone's location is turned off.", slow: "Your location couldn't be found. Try again with a clearer view of the sky." }[position.problem]}</Notice> : null}
       {tab !== 'stay' && source.searching ? <View style={s.line}><ActivityIndicator color={t.act} /><Txt size={14} style={{ flex: 1 }}>{`Searching mile ${Math.round(source.searching[0])} to ${Math.round(source.searching[1])}. The free map server can take a while.`}</Txt></View> : null}
       {tab !== 'stay' && source.error ? <Notice level={2}><Txt size={15}>{explain(source.error)}</Txt>{source.all.length ? <Txt size={15}>What&apos;s already saved still shows.</Txt> : null}<Btn quiet label="Try again" onPress={source.retry} /></Notice> : null}
       {tab === 'stay' && stay.error ? <Notice level={2}><Txt size={15}>{explain(stay.error)}</Txt><Txt size={15}>Check rates still works for this town.</Txt><Btn quiet label="Try again" onPress={stay.retry} /></Notice> : null}
-      {tab === 'fuel' && !ev && prices.state === 'nokey' ? (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/services')} style={({ pressed }) => [s.line, { minHeight: 48, opacity: pressed ? 0.6 : 1 }]}>
-          <Txt size={14} style={{ flex: 1 }}>Average prices for each area need a free EIA key</Txt><Txt size={15} weight={600} color={t.act}>Add key</Txt>
-        </Pressable>
-      ) : null}
       {tab === 'fuel' && !ev && prices.state === 'error' ? <Txt size={14} muted>Area price averages couldn&apos;t load.</Txt> : null}
       {linkNotice}
     </View>
@@ -295,10 +280,10 @@ export default function Explore() {
       </View>
       {done ? <DoneNote done={done} loading={trip.loading} error={trip.error} route={trip.options[trip.index]?.route.name} end={end} noWeather={noWeather} onUndo={() => { trip.setStops(done.before); setDone(null); }} onClose={() => setDone(null)} /> : null}
       <FlatList ref={list} key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={<>{topCard}{header}</>} initialNumToRender={12} windowSize={9} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
-        ListEmptyComponent={source.searching || !source.ready || stay.loading || (tab !== 'stay' && missing.length) ? undefined : (
+        ListEmptyComponent={(tab === 'stay' ? stay.loading || stay.error : source.searching || !source.ready || missing.length) ? undefined : (
           <View style={{ gap: 12, paddingVertical: 20 }}>
             <Txt muted style={{ textAlign: 'center' }}>{starsEmpty ? 'No favorite brands yet.' : filtered ? 'No stations match these filters ahead of you.' : tab === 'stay' ? 'No hotels are listed here. Check rates still searches the whole town.' : 'Nothing is listed ahead on this route.'}</Txt>
-            {filtered ? <Btn quiet label={starsEmpty ? 'Choose favorites' : 'Clear filters'} onPress={() => (starsEmpty ? setSheet('filters') : choose({ onlyStars: false, truckStops: false, large: false }))} /> : null}
+            {filtered ? <Btn quiet label={starsEmpty ? 'Choose favorites' : 'Clear filters'} onPress={() => (starsEmpty ? router.push('/settings/gas') : choose({ onlyStars: false, truckStops: false, large: false }))} /> : null}
           </View>
         )}
         ListFooterComponent={data.length ? <Txt size={13} muted style={{ paddingTop: 14 }}>{`${tab === 'fuel' && !ev && prices.state === 'ok' ? 'Averages come from the US Energy Information Administration. The pump price will differ. ' : ''}Places from OpenStreetMap. Some are missing or out of date.`}</Txt> : undefined} />
@@ -306,7 +291,7 @@ export default function Explore() {
 
       {sheet === 'potty' ? <Potty list={restrooms} position={position} place={here} zone={zone} locating={locating} searching={!!road.searching || !road.ready} missingAhead={ahead ? Math.max(ahead[0], position.mi) : null}
         error={road.error ? explain(road.error) : null} onRetry={road.retry} onLocate={() => void locate()} onClose={() => setSheet(null)} /> : null}
-      {sheet === 'filters' ? <Filters all={road.all} choices={choices} large={large} onChange={choose} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'filters' ? <Filters choices={choices} large={large} grade={grade} ev={ev} left={left} range={range} onLeft={setLeft} onChange={choose} onBrands={() => { setSheet(null); router.push('/settings/gas'); }} onClose={() => setSheet(null)} /> : null}
       {sheet === 'towns' ? (
         <Sheet title="Stay near" onClose={() => setSheet(null)}>
           <View>
@@ -429,6 +414,8 @@ function DoneNote({ done, loading, error, route, end, noWeather, onUndo, onClose
 const s = StyleSheet.create({
   empty: { flex: 1, padding: 20, gap: 16 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  busy: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 8 },
   chips: { flexDirection: 'row', gap: 8 },
   half: { flexGrow: 1, flexBasis: '45%', paddingHorizontal: 10 },
   town: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, padding: 12 },

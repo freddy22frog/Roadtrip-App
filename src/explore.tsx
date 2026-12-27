@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { type Along, alongRoute, makeMatcher, sections, searchLine, type Span, uncovered } from './domain/corridor';
 import { type AreaPrice, type Grade } from './domain/fuelAreas';
 import { distanceMi, interpolate } from './domain/geo';
@@ -32,16 +32,21 @@ export type Choices = {
 };
 const DEFAULTS: Choices = { stars: [], members: [], truckStops: false, onlyStars: false, large: null, grade: null, adults: 2, children: 0 };
 
-export function useChoices() {
-  const [choices, set] = useState<Choices>(DEFAULTS);
-  useEffect(() => { void load<Partial<Choices>>('explore').then((c) => { if (c) set({ ...DEFAULTS, ...c }); }); }, []);
-  const change = useCallback((c: Partial<Choices>) => set((old) => {
-    const next = { ...old, ...c };
-    save('explore', next).catch(() => {});
-    return next;
-  }), []);
-  return [choices, change] as const;
-}
+let chosen = DEFAULTS;
+let edits: Partial<Choices> = {};
+let reading: Promise<void> | null = null;
+const watchers = new Set<() => void>();
+const show = (next: Choices) => { chosen = next; watchers.forEach((f) => f()); };
+/** Anything changed before the saved choices arrive is kept on top of them */
+const read = () => (reading ??= load<Partial<Choices>>('explore').catch(() => null).then((c) => { if (c) show({ ...DEFAULTS, ...c, ...edits }); }));
+const watch = (f: () => void) => { watchers.add(f); void read(); return () => { watchers.delete(f); }; };
+const choose = (c: Partial<Choices>) => {
+  edits = { ...edits, ...c };
+  show({ ...chosen, ...c });
+  void read().then(() => save('explore', chosen)).catch(() => {});
+};
+/** Shared, so a change in Settings shows in Explore right away */
+export const useChoices = () => [useSyncExternalStore(watch, () => chosen, () => chosen), choose] as const;
 
 /** The trip on screen. While a new stop is being routed, the last route stays up so the list doesn't vanish. */
 export function useShownOption(trip: Trip): Option | null {
@@ -263,7 +268,7 @@ export function useHotels(town: StayTown | null, match: ReturnType<typeof makeMa
 export type Prices = { state: 'loading' | 'nokey' | 'error' | 'ok'; rows: AreaPrice[] };
 export function useAreaPrices(on: boolean): Prices {
   const [prices, setPrices] = useState<Prices>({ state: 'loading', rows: [] });
-  // A key may have just been added on the services screen
+  // A key may have just been added in Settings
   useFocusEffect(useCallback(() => {
     if (!on) return;
     let live = true;

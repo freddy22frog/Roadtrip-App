@@ -11,7 +11,7 @@ export function useBack() {
 }
 
 /** `tab` is for the bottom tabs, which have no Back button and already sit above Android's buttons */
-export function Screen({ title, children, footer, tab }: { title: string; children: ReactNode; footer?: ReactNode; tab?: boolean }) {
+export function Screen({ title, children, footer, tab, action }: { title: string; children: ReactNode; footer?: ReactNode; tab?: boolean; action?: ReactNode }) {
   const t = useTheme();
   const inset = useSafeAreaInsets();
   const back = useBack();
@@ -22,6 +22,7 @@ export function Screen({ title, children, footer, tab }: { title: string; childr
       <View style={s.head}>
         {tab ? null : <IconBtn name="back" label="Back" onPress={back} />}
         <Txt size={22} weight={800} accessibilityRole="header" style={{ flex: 1 }}>{title}</Txt>
+        {action}
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>{children}</ScrollView>
       {footer ? <View style={[s.foot, { borderColor: t.line }]}>{footer}</View> : null}

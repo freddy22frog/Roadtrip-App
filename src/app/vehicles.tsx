@@ -3,11 +3,9 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Input, Screen } from '../components/Screen';
 import { Btn, Notice, Txt } from '../components/ui';
 import { newId } from '../domain/trips';
-import { FUELS, type FuelKind, KINDS, preset, validVehicle, type Vehicle, type VehicleKind } from '../domain/vehicle';
+import { describe, FUELS, type FuelKind, KINDS, preset, validVehicle, type Vehicle, type VehicleKind } from '../domain/vehicle';
 import { useTheme } from '../theme';
 import { useTrip } from '../trip';
-
-const describe = (v: Vehicle) => `${FUELS[v.fuel]}, ${v.economy} ${v.fuel === 'ev' ? 'mi per kWh' : 'mpg'}, about ${Math.round(v.economy * v.tank)} mi range`;
 
 export default function Vehicles() {
   const t = useTheme();

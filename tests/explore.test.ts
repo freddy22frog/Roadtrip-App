@@ -15,6 +15,7 @@ import { regionAt, townsAlong } from '../src/domain/towns';
 import type { LngLat, Route } from '../src/domain/types';
 import { parseEia } from '../src/services/fuel';
 import { ServiceError } from '../src/services/http';
+import { filterText } from '../src/domain/filters';
 import { placeHere } from '../src/services/location';
 import { addStop } from '../src/domain/trips';
 import { clearServers, roadQuery, search } from '../src/services/overpass';
@@ -255,5 +256,14 @@ describe('planning', () => {
     const two = addStop(null, null, addStop(p('A', -110), null, [], p('C', -100)), p('B', -105));
     expect(names(two)).toEqual(['C', 'B']);
     expect(names(addStop(p('A', -110), p('D', -90), [two[0]], p('B', -105)))).toEqual(['B', 'C']);
+  });
+});
+
+describe('filter summary', () => {
+  const none = { ev: false, grade: 'Regular', truckStops: false, onlyStars: false, large: false, leftMi: null };
+  it('names every filter that hides stations', () => {
+    expect(filterText(none)).toBe('Regular');
+    expect(filterText({ ...none, truckStops: true, onlyStars: true, large: true, leftMi: 210.4 })).toBe('Regular, truck stops only, favorites only, large vehicle, 210 miles of fuel left');
+    expect(filterText({ ...none, ev: true, truckStops: true, leftMi: 100 })).toBe('Fast chargers, 100 miles of charge left');
   });
 });

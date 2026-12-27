@@ -62,7 +62,7 @@ export default function TripScreen() {
   const stopPoints = useMemo(() => stops.map((x): [number, number] => [x.place.lng, x.place.lat]), [stops]);
   const padding = useMemo(() => ({ top: topH, bottom: covered }), [topH, covered]);
 
-  // A key may have been added on the services screen
+  // A key may have been added in Settings
   useFocusEffect(recheckTraffic);
   const back = useCallback(() => {
     if (focus === null && !open) return;
@@ -106,6 +106,7 @@ export default function TripScreen() {
   };
 
   const change = (f: () => void) => { setFocus(null); f(); };
+  const nameIt = () => { setSending(false); setNaming(`${from?.name} to ${to?.name}`); };
   const leaveText = `${weekday(depart, zone)}, ${monthDay(depart, zone)}, ${clock(depart, zone)}`;
 
   return (
@@ -125,10 +126,10 @@ export default function TripScreen() {
             <View style={{ height: 1, backgroundColor: t.line }} />
             <Field label="To" value={to ? label(to) : 'Choose destination'} onPress={() => setPicking('to')} empty={!to} />
             <View style={{ height: 1, backgroundColor: t.line }} />
-            <Field label="Leave" value={leaveText} onPress={() => setTiming(true)} action="Change" />
+            <Field label="Leave" value={leaveText} onPress={() => setTiming(true)} action="Edit" />
           </View>
           <View style={{ gap: 8 }}>
-            <IconBtn name="gear" label="Services and display" onPress={() => router.push('/services')} />
+            <IconBtn name="gear" label="Settings" onPress={() => router.push('/settings')} />
             {from && to ? <IconBtn name="swap" label="Swap start and destination" onPress={() => change(() => trip.setPlaces(to, from, [...stops].reverse()))} /> : null}
           </View>
         </View>
@@ -160,16 +161,13 @@ export default function TripScreen() {
                   <Btn label="Start trip" style={{ flex: 1, paddingHorizontal: 8 }} onPress={() => setStarting(true)} />
                   <Btn quiet label="Change departure" style={{ flex: 1.3, paddingHorizontal: 8 }} onPress={() => setTiming(true)} />
                 </View>
-                {trip.open && !trip.dirty ? <Txt muted>{`Saved as ${trip.open.name}`}</Txt> : (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {trip.open ? <Btn quiet label="Save changes" style={{ flex: 1 }} onPress={() => trip.saveTrip()} /> : null}
-                    <Btn quiet label={trip.open ? 'Save as new' : 'Save road trip'} style={{ flex: 1 }} onPress={() => { setSending(false); setNaming(`${from?.name} to ${to?.name}`); }} />
-                  </View>
-                )}
-                <Btn quiet label={trip.open && !trip.dirty ? 'Share road trip' : trip.open ? 'Save changes and share' : 'Save and share'}
-                  onPress={() => {
-                    if (!trip.open) { setSending(true); setNaming(`${from?.name} to ${to?.name}`); } else void share(trip.dirty ? trip.saveTrip() : trip.open);
-                  }} />
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  {trip.open && !trip.dirty ? <Txt muted numberOfLines={2} style={{ flex: 1 }}>{`Saved as ${trip.open.name}`}</Txt> : trip.open ? (
+                    <><Btn quiet label="Save changes" style={{ flex: 1, paddingHorizontal: 6 }} onPress={() => trip.saveTrip()} /><Btn quiet label="Save as new" style={{ flex: 1, paddingHorizontal: 6 }} onPress={nameIt} /></>
+                  ) : <Btn quiet icon="trips" label="Save" style={{ flex: 1 }} onPress={nameIt} />}
+                  {trip.open && trip.dirty ? <IconBtn name="open" label="Save changes and share" onPress={() => void share(trip.saveTrip())} />
+                    : <Btn quiet icon="open" label="Share" style={{ flex: 1 }} onPress={() => { if (trip.open) void share(trip.open); else { setSending(true); setNaming(`${from?.name} to ${to?.name}`); } }} />}
+                </View>
                 {shareFailed ? <Notice level={2}>The trip file couldn&apos;t be made. Check that this phone has free space, then try again.</Notice> : null}
                 <AlertNote alerts={trip.alerts} option={option} zone={zone} onRetry={trip.retry} />
                 {option.weatherError ? <Notice level={null}><Txt>{`${explain(option.weatherError)}${option.forecasts.some(Boolean) ? ` Showing the forecast from ${weekday(trip.fetchedAt ?? depart, zone)} at ${clock(trip.fetchedAt ?? depart, zone)}.` : ''}`}</Txt><Btn quiet busy={trip.loading} label="Get forecast again" onPress={trip.retry} /></Notice>
@@ -192,8 +190,8 @@ export default function TripScreen() {
                     })}
                   </View>
                 ) : null}
-                <Times option={option} traffic={traffic} onServices={() => router.push('/services')} />
-                <Stops trip={trip} option={option} onEdit={() => router.push('/stops')} />
+                <Times option={option} traffic={traffic} />
+                {stops.length ? <Stops trip={trip} option={option} /> : null}
                 <Fuel trip={trip} miles={option.route.miles} onPress={() => router.push('/vehicles')} />
                 <View>
                   <Txt size={18} weight={700} accessibilityRole="header" style={{ marginBottom: 4 }}>Along the way</Txt>
@@ -294,7 +292,7 @@ function Summary({ option, depart, zone, startZone }: { option: Option; depart: 
   );
 }
 
-function Times({ option, traffic, onServices }: { option: Option; traffic: Trip['traffic']; onServices: () => void }) {
+function Times({ option, traffic }: { option: Option; traffic: Trip['traffic'] }) {
   const t = useTheme();
   const tl = option.timeline;
   const noWeather = tl.pieces.every((p) => p.risk.level === null);
@@ -308,7 +306,6 @@ function Times({ option, traffic, onServices }: { option: Option; traffic: Trip[
     <View style={[s.times, { backgroundColor: t.raise }]}>
       <View style={s.line}><Txt weight={700}>{traffic.state === 'ok' ? 'Estimated trip time' : 'Estimated, without traffic'}</Txt><Txt weight={800} size={18}>{duration(tl.arrive - tl.depart)}</Txt></View>
       {rows.map(([a, b]) => <View key={a} style={s.line}><Txt muted>{a}</Txt><Txt weight={600}>{b}</Txt></View>)}
-      {traffic.state === 'off' ? <Btn quiet label="Connect traffic" onPress={onServices} /> : null}
       {traffic.state === 'error' ? <Txt size={14} muted>{explain(traffic.error)}</Txt> : null}
     </View>
   );
@@ -332,7 +329,7 @@ function AlertNote({ alerts, option, zone, onRetry }: { alerts: Trip['alerts']; 
   return alerts.state === 'error' ? <Notice level={null}><Txt>{text}</Txt><Btn quiet label="Try again" onPress={onRetry} /></Notice> : <Txt size={14} muted>{text}</Txt>;
 }
 
-function Stops({ trip, option, onEdit }: { trip: Trip; option: Option; onEdit: () => void }) {
+function Stops({ trip, option }: { trip: Trip; option: Option }) {
   const t = useTheme();
   const { route, timeline } = option;
   return (
@@ -351,7 +348,6 @@ function Stops({ trip, option, onEdit }: { trip: Trip; option: Option; onEdit: (
           </View>
         );
       })}
-      <Btn quiet label={trip.plan.stops.length ? 'Edit stops' : 'Add a stop'} onPress={onEdit} />
     </View>
   );
 }
@@ -360,11 +356,10 @@ function Fuel({ trip, miles, onPress }: { trip: Trip; miles: number; onPress: ()
   const t = useTheme();
   const v = trip.vehicle;
   const f = fuelFor(v, miles);
+  const use = `${Math.round(f.used)} ${f.unit}${f.cost === null ? '' : `, $${Math.round(f.cost)}`}`;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Vehicle: ${v.name}. Change`} onPress={onPress} style={({ pressed }) => [s.times, { backgroundColor: t.raise, opacity: pressed ? 0.7 : 1 }]}>
-      <View style={s.line}><Txt weight={700} style={{ flex: 1 }}>{v.name}</Txt><Txt weight={600} color={t.act}>Change</Txt></View>
-      <Txt muted>{`About ${Math.round(f.used)} ${f.unit}${f.cost === null ? '' : `, $${Math.round(f.cost)}`}. Range on a full ${v.fuel === 'ev' ? 'charge' : 'tank'}: ${Math.round(f.range)} mi`}</Txt>
-      {f.cost === null ? <Txt size={14} muted>Add a fuel price to see trip cost.</Txt> : null}
+    <Pressable accessibilityRole="button" accessibilityLabel={`Vehicle: ${v.name}, about ${use}. Change`} onPress={onPress} style={({ pressed }) => [s.fuel, { backgroundColor: t.raise, opacity: pressed ? 0.7 : 1 }]}>
+      <Txt style={{ flex: 1 }}><Txt weight={700}>{v.name}</Txt>{`, about ${use}`}</Txt><Txt weight={600} color={t.act}>Change</Txt>
     </Pressable>
   );
 }
@@ -430,6 +425,7 @@ const s = StyleSheet.create({
   choice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 60 },
   seg: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, minHeight: 60 },
   times: { borderRadius: 14, padding: 14, gap: 8 },
+  fuel: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, minHeight: 50 },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'center' },
   panel: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, gap: 14 },
   hint: { position: 'absolute', left: 12, right: 12, borderRadius: 16, padding: 16, gap: 10, elevation: 4 },

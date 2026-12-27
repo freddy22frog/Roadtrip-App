@@ -43,3 +43,5 @@ export function fuelFor(v: Vehicle, miles: number) {
 
 export const validVehicle = (v: Vehicle) =>
   v.name.trim().length > 0 && v.economy > 0 && v.tank > 0 && (v.price === null || v.price >= 0) && [v.economy, v.tank, v.price ?? 0].every(Number.isFinite);
+
+export const describe = (v: Vehicle) => `${FUELS[v.fuel]}, ${v.economy} ${v.fuel === 'ev' ? 'mi per kWh' : 'mpg'}, about ${Math.round(v.economy * v.tank)} mi range`;
