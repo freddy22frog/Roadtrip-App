@@ -24,6 +24,16 @@ export function roadQuery(kind: SearchKind, points: LngLat[]): string {
     : [near('nwr', 3300, line, 'amenity=fuel'), near('nwr', 1700, line, 'highway=rest_area'), near('nwr', 1700, line, 'highway=services'),
       near('nwr', 600, line, 'amenity=toilets'), near('node', 350, line, 'highway=motorway_junction')].join(''));
 }
+export type SpotKind = 'fuel' | 'food' | 'stay' | 'restroom' | 'sights';
+/** Places around one spot, for a finger held on the map */
+export function spotQuery(kind: SpotKind, [lng, lat]: LngLat): string {
+  const at = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+  if (kind === 'stay') return stayQuery([lng, lat]);
+  if (kind === 'fuel') return wrap(near('nwr', 8000, at, 'amenity=fuel'));
+  if (kind === 'food') return wrap(near('nwr', 3000, at, 'amenity~"^(restaurant|fast_food|cafe)$"][name'));
+  if (kind === 'restroom') return wrap(near('nwr', 5000, at, 'amenity=toilets') + near('nwr', 8000, at, 'highway=rest_area'));
+  return roadQuery('sights', [[lng, lat]]);
+}
 export const stayQuery = ([lng, lat]: LngLat) => wrap(['hotel', 'motel'].map((k) => near('nwr', 8000, `${lat.toFixed(4)},${lng.toFixed(4)}`, `tourism=${k}`)).join(''));
 
 const resting = new Map<string, number>();

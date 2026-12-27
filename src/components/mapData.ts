@@ -17,6 +17,8 @@ export type TripMapProps = {
   onPickRoute: (i: number) => void;
   onPickSegment: (i: number) => void;
   onMapError: () => void;
+  /** A finger held on the map */
+  onHold?: (at: LngLat) => void;
   /** Any tap on the map, including on a route or dot */
   onPressMap?: () => void;
   /** Keeps the map where it is when the chosen place is closed */

@@ -1,13 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { looksLikeAddress } from '../domain/address';
+import { completeAddress, looksLikeAddress } from '../domain/address';
+import { distanceMi } from '../domain/geo';
 import type { Place } from '../domain/types';
 import { explain } from '../services/http';
 import { placeHere, WHERE_PROBLEM, whereAmI } from '../services/location';
-import { type Found, MIN_QUERY, searchPlaces, withTimeZone } from '../services/places';
+import { type Found, MIN_QUERY, savedTowns, searchPlaces, withTimeZone } from '../services/places';
+import { load, save } from '../services/store';
 import { useTheme } from '../theme';
 import { Btn, IconBtn, Notice, Txt } from './ui';
+
+/** Places picked before, newest first. They stay on this phone. */
+const RECENT = 'recent';
+const sameSpot = (a: Place, b: Place) => a.lat === b.lat && a.lng === b.lng;
 
 type Answer = { q: string; submit: boolean; places: Found[]; note: string | null; error: string | null };
 
@@ -58,12 +64,26 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
     return () => { clearTimeout(timer); ctl.abort(); };
   }, [q, submit, lng, lat]);
 
+  // A finished address is looked up after a longer pause, without needing the search key
+  useEffect(() => {
+    if (!completeAddress(q)) return;
+    const timer = setTimeout(() => setSent(q), 1200);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  const [recent, setRecent] = useState<Place[]>([]);
+  useEffect(() => { void load<Place[]>(RECENT).then((l) => { if (shown.current && Array.isArray(l)) setRecent(l); }); }, []);
+  // Towns in the app answer at once, while the services are asked
+  const local = useMemo(() => (q.length >= 2 && !looksLikeAddress(q) ? savedTowns(q) : []), [q]);
+
   const active = q.length >= MIN_QUERY;
   const waiting = active && (answer?.q !== q || answer.submit !== submit);
-  const pick = async (found: Found) => {
+  const results: (Found | Place)[] = !q ? recent : answer?.q === q ? answer.places : local.length ? local : active ? answer?.places ?? [] : [];
+  const choose = async (p: Found | Place) => {
     if (picking) return;
     setPicking(true);
-    const place = await withTimeZone(found);
+    const place = recent.includes(p) ? p : await withTimeZone(p as Found);
+    void save(RECENT, [place, ...recent.filter((x) => !sameSpot(x, place))].slice(0, 5)).catch(() => {});
     if (shown.current) onPick(place);
   };
   return (
@@ -73,12 +93,16 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
           <Txt size={22} weight={800} style={{ flex: 1 }} accessibilityRole="header">{title}</Txt>
           <IconBtn name="close" label="Close" onPress={onClose} />
         </View>
-        <TextInput
-          autoFocus autoCorrect={false} value={text} onChangeText={setText}
-          returnKeyType="search" onSubmitEditing={() => setSent(q)} submitBehavior="submit"
-          accessibilityLabel="Address, city or place" placeholder="Address, city or place" placeholderTextColor={t.mut}
-          style={[s.input, { color: t.ink, borderColor: t.line, backgroundColor: t.raise }]}
-        />
+        <View style={[s.input, { borderColor: t.line, backgroundColor: t.raise }]}>
+          <TextInput
+            autoFocus autoCorrect={false} value={text} onChangeText={setText}
+            returnKeyType="search" onSubmitEditing={() => setSent(q)} submitBehavior="submit"
+            accessibilityLabel="Address, city or place" placeholder="Address, city or place" placeholderTextColor={t.mut}
+            style={[s.text, { color: t.ink }]}
+          />
+          {waiting || picking ? <ActivityIndicator color={t.act} accessibilityLabel="Searching" /> : null}
+          {text ? <IconBtn name="close" label="Clear" onPress={() => setText('')} /> : null}
+        </View>
         {here ? (
           <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>
             <Btn quiet busy={locating} icon="locate" label={locating ? 'Finding your location' : 'Use my location'} onPress={() => void locate()} />
@@ -86,27 +110,28 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
           </View>
         ) : null}
         <FlatList
-          data={active && answer ? answer.places : []}
+          data={results}
           keyExtractor={(p, i) => `${p.lat},${p.lng},${i}`}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 16, paddingBottom: inset.bottom + 16 }}
-          ListHeaderComponent={waiting || picking ? <ActivityIndicator color={t.act} style={{ padding: 12 }} />
-            : active && answer?.note ? <Notice level={null}>{answer.note}</Notice> : undefined}
-          ListFooterComponent={active ? (
-            <View style={{ gap: 8, paddingTop: 12 }}>
-              {!submit && looksLikeAddress(q) ? <Btn quiet label="Look up this address" onPress={() => setSent(q)} /> : null}
-              <Txt size={13} muted>Search by Photon and the US Census. Map data © OpenStreetMap.</Txt>
-            </View>
-          ) : undefined}
+          ListHeaderComponent={!q ? (recent.length ? <Txt size={15} weight={700} muted>Recent</Txt> : undefined)
+            : answer?.q === q && answer.note ? <Notice level={null}>{answer.note}</Notice> : undefined}
           ListEmptyComponent={!active || waiting ? undefined : answer?.error ? <Notice level={2}>{answer.error}</Notice>
             : <Txt muted>{`Nothing in the US or Canada matches "${q}". Check the spelling, or add the town and state.`}</Txt>}
-          renderItem={({ item }) => (
-            <Pressable accessibilityRole="button" onPress={() => void pick(item)}
-              style={({ pressed }) => [s.item, { borderColor: t.line, backgroundColor: pressed ? t.raise : undefined }]}>
-              <Txt size={17} weight={700}>{item.name}</Txt>
-              {item.detail ? <Txt size={15} muted>{item.detail}</Txt> : null}
-            </Pressable>
-          )}
+          ListFooterComponent={active ? <Txt size={13} muted style={{ paddingTop: 12 }}>Search by Open-Meteo, Photon and the US Census. Map data © OpenStreetMap.</Txt> : undefined}
+          renderItem={({ item }) => {
+            const detail = item.detail ?? item.region;
+            return (
+              <Pressable accessibilityRole="button" onPress={() => void choose(item)}
+                style={({ pressed }) => [s.item, { borderColor: t.line, backgroundColor: pressed ? t.raise : undefined }]}>
+                <View style={{ flex: 1 }}>
+                  <Txt size={17} weight={700}>{item.name}</Txt>
+                  {detail ? <Txt size={15} muted>{detail}</Txt> : null}
+                </View>
+                {near ? <Txt size={14} muted>{`${Math.round(distanceMi([near.lng, near.lat], [item.lng, item.lat]))} mi from start`}</Txt> : null}
+              </Pressable>
+            );
+          }}
         />
       </KeyboardAvoidingView>
     </Modal>
@@ -114,6 +139,7 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
 }
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 12 },
-  input: { marginHorizontal: 16, height: 54, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, fontSize: 18, fontFamily: 'Overpass_600SemiBold' },
-  item: { paddingVertical: 12, borderBottomWidth: 1, minHeight: 60, justifyContent: 'center' },
+  input: { marginHorizontal: 16, minHeight: 54, borderRadius: 12, borderWidth: 1, paddingLeft: 14, paddingRight: 3, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  text: { flex: 1, height: 52, fontSize: 18, fontFamily: 'Overpass_600SemiBold' },
+  item: { paddingVertical: 12, borderBottomWidth: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

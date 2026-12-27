@@ -1,8 +1,8 @@
 const{check,all}=require('./common');
-check(async({open,pick,trip,edit,snap,txt,over,ok})=>{
+check(async({open,pick,trip,edit,snap,txt,over,ok,bar,full,bigger})=>{
 await all(ok,[
 (async()=>{const p=await open();await snap(p,'1-start');await trip(p);await snap(p,'2-trip');let x=await txt(p);ok('three routes',/Via I-80 and I-25/.test(x)&&/Via US-40/.test(x));ok('traffic not connected, never zero',/Not connected/.test(x)&&/without traffic/.test(x));ok('hazards shown',/ice|Gusts|visibility|Whiteout/i.test(x));
- await p.getByRole('button',{name:'Show more'}).click();await p.waitForTimeout(500);await snap(p,'3-open');await p.getByText('Along the way').scrollIntoViewIfNeeded();await p.getByText(/511/).scrollIntoViewIfNeeded();await snap(p,'4-list');
+ await bigger(p);await p.waitForTimeout(500);await snap(p,'3-open');await p.getByText('Along the way').scrollIntoViewIfNeeded();await p.getByText(/511/).scrollIntoViewIfNeeded();await snap(p,'4-list');
  await p.getByRole('button',{name:/Gusts/}).last().click();await p.waitForTimeout(1200);await snap(p,'5-seg');ok('segment detail',/Strongest gusts/.test(await txt(p)));await p.getByRole('button',{name:'Whole route'}).click();
  const n=p.wx;await edit(p);await p.getByRole('button',{name:/^Leave/}).click();await p.getByRole('button',{name:'30 minutes later'}).click();await snap(p,'6-leave');await p.getByRole('button',{name:'Set departure'}).click();await p.waitForTimeout(800);ok('small time change needs no new forecast',p.wx===n);
  await edit(p);await p.getByRole('button',{name:/^Leave/}).click();await p.getByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/).nth(6).click();await p.getByRole('button',{name:'Set departure'}).click();await p.waitForTimeout(1500);ok('later day fetches more forecast',p.wx>n);
@@ -14,7 +14,7 @@ await all(ok,[
  const B=(n,o)=>p.getByRole('button',{name:n,...o});const arrive=async()=>(await txt(p)).match(/Arrive about[^\n]*\n+([^\n]+)/)[1];const a0=await arrive();
  await edit(p);await B('Stops: Add a stop').click();await pick(p,'Rock Springs');await p.waitForTimeout(4000);await edit(p);await B(/^Stops: Rock/).click();await p.waitForTimeout(500);for(const q of['Laramie']){await B('Add a stop',{exact:true}).last().click();await pick(p,q);await p.waitForTimeout(400)}
  x=await txt(p);ok('new stop goes in route order',x.lastIndexOf('Laramie')<x.lastIndexOf('Rock Springs'));await B('Overnight').last().click();await p.waitForTimeout(200);await snap(p,'20-stops');const l0=p.legs;await B('Done').click();await p.waitForTimeout(5000);ok('only new legs fetched: '+(p.legs-l0),p.legs-l0===2);
- x=await txt(p);ok('stops in trip and total',/\+10 h 30 min/.test(x)&&await arrive()!==a0);await B('Show more').click();await p.waitForTimeout(400);await snap(p,'21-trip');
+ x=await txt(p);ok('stops in trip and total',/\+10 h 30 min/.test(x)&&await arrive()!==a0);await bigger(p);await p.waitForTimeout(400);await snap(p,'21-trip');
  await B(/^Vehicle:/).click();await p.waitForTimeout(500);await B('Add a vehicle').click();await B('RV or towing').click();await B('Diesel').click();await p.getByLabel('Price per gallon, optional').fill('4');await snap(p,'22-vehicle');await B('Save vehicle').click();await p.waitForTimeout(300);await snap(p,'23-vehicles');await B('Back').click();await p.waitForTimeout(500);x=await txt(p);ok('fuel cost',/RV or towing/.test(x)&&/about \d+ gal, \$\d+/.test(x));
  await B('Save',{exact:true}).click();await p.getByLabel('Name',{exact:true}).fill('Family visit');await snap(p,'24-save');await B('Save',{exact:true}).last().click();await p.waitForTimeout(700);ok('saved',/Saved as Family visit/.test(await txt(p)));const a1=await arrive();
  p.dead=1;await p.reload();await p.waitForTimeout(4000);x=await txt(p);ok('reopens without signal, same arrival',/Saved as Family visit/.test(x)&&await arrive()===a1);p.dead=0;

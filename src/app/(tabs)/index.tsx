@@ -4,10 +4,12 @@ import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Modal, Pressable,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DepartPicker } from '../../components/DepartPicker';
 import { StartTrip } from '../../components/StartTrip';
+import { BAR, Panel } from '../../components/Panel';
+import { SpotSheet } from '../../components/SpotSheet';
 import { PlacePicker } from '../../components/PlacePicker';
 import { TripMap } from '../../components/TripMap';
 import { Input } from '../../components/Screen';
-import { Btn, Grip, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Txt } from '../../components/ui';
+import { Btn, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Txt } from '../../components/ui';
 import { groupStops, stopName } from '../../domain/detours';
 import { clock, dayNumber, duration, monthDay, weekday, zoneName } from '../../domain/time';
 import { worstOf, zoneAt } from '../../domain/timeline';
@@ -43,11 +45,13 @@ export default function TripScreen() {
   const [picking, setPicking] = useState<'from' | 'to' | 'stop' | null>(null);
   const [timing, setTiming] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [open, setOpen] = useState(false);
+  /** How tall the panel was left. null is the usual size. */
+  const [dragged, setDragged] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [spot, setSpot] = useState<[number, number] | null>(null);
+  const [rootH, setRootH] = useState(0);
   /** The full card is showing though there's a route */
   const [editing, setEditing] = useState(false);
-  /** The map has the whole screen, with only a summary line below */
-  const [full, setFull] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
   const [topH, setTopH] = useState(150);
@@ -61,8 +65,7 @@ export default function TripScreen() {
   const zone = from?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const segments = option?.segments ?? [];
   const seg = focus === null ? null : segments[focus] ?? null;
-  const [lineH, setLineH] = useState(64);
-  const small = full && !seg;
+  const [lineH, setLineH] = useState(52);
   const compact = !!option && !!from && !!to && !editing && !trip.error;
   // A changed route folds the card away once it's ready
   const [busy, setBusy] = useState(trip.loading);
@@ -70,25 +73,31 @@ export default function TripScreen() {
     setBusy(trip.loading);
     if (!trip.loading) setEditing(false);
   }
-  const sheetH = !option ? 0 : small ? lineH : Math.round((height - inset.bottom) * (open ? 0.68 : 0.4));
+  // Smallest shows one line, largest reaches the top of the screen
+  const space = rootH || height - inset.bottom - 60;
+  const smallest = BAR + lineH;
+  const usual = Math.round(space * 0.45);
+  const presets = [smallest, usual, Math.round(space * 0.72), space - inset.top];
+  const sheetH = !option ? 0 : Math.min(dragged ?? usual, space - inset.top);
+  const small = !dragging && !seg && !!option && sheetH <= smallest + 30;
   const [hintH, setHintH] = useState(230);
-  const covered = option ? sheetH : hintH + 40;
+  // The map keeps some room to frame the route even under a tall panel
+  const covered = option ? Math.min(sheetH, Math.round(space * 0.72)) : hintH + 40;
   const stopPoints = useMemo(() => stops.map((x): [number, number] => [x.place.lng, x.place.lat]), [stops]);
   const padding = useMemo(() => ({ top: topH, bottom: covered }), [topH, covered]);
 
   // A key may have been added in Settings
   useFocusEffect(recheckTraffic);
   const back = useCallback(() => {
-    if (focus === null && !editing && !full && !open) return;
+    if (focus === null && !editing && dragged === null) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (focus !== null) setFocus(null);
       else if (editing) setEditing(false);
-      else if (full) setFull(false);
-      else setOpen(false);
+      else setDragged(null);
       return true;
     });
     return () => sub.remove();
-  }, [focus, editing, full, open]);
+  }, [focus, editing, dragged]);
   useFocusEffect(back);
 
   // The map library stays silent when it has no signal, so ask its server directly
@@ -102,7 +111,7 @@ export default function TripScreen() {
     }
   };
   // A trip file opened from another app shows its own screen, so nothing may cover it
-  useFocusEffect(useCallback(() => () => { setPicking(null); setTiming(false); setStarting(false); setNaming(null); }, []));
+  useFocusEffect(useCallback(() => () => { setPicking(null); setTiming(false); setStarting(false); setNaming(null); setSpot(null); }, []));
 
   const checkMap = useCallback(() => {
     fetchJson('the map', 'https://tiles.openfreemap.org/planet', {}, 15000).then(() => setMapFailed(false), () => setMapFailed(true));
@@ -130,12 +139,13 @@ export default function TripScreen() {
   const leaveText = `${weekday(depart, zone)}, ${monthDay(depart, zone)}, ${clock(depart, zone)}`;
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.raise }}>
+    <View style={{ flex: 1, backgroundColor: t.raise }} onLayout={(e) => setRootH(e.nativeEvent.layout.height)}>
       <TripMap theme={t} routes={trip.routes} selected={index} segments={segments} pieces={option?.timeline.pieces ?? NONE} focus={seg ? focus : null} stops={stopPoints}
         padding={padding}
         onPickRoute={(i) => change(() => trip.select(i))}
         onPickSegment={(i) => setFocus(i)}
         onPressMap={() => setEditing(false)}
+        onHold={setSpot}
         onMapError={() => setMapFailed(true)} />
 
       <View style={[s.top, { top: inset.top + 8 }]} pointerEvents="box-none" onLayout={(e) => setTopH(inset.top + 8 + e.nativeEvent.layout.height)}>
@@ -178,17 +188,17 @@ export default function TripScreen() {
         ) : null}
       </View>
 
-      {option && small ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${arriveText(option, depart, to?.timeZone ?? zone, zone)}. ${levelName(worstOf(option.segments)?.level ?? null)} risk. Show trip`} onPress={() => setFull(false)}
-          onLayout={(e) => setLineH(e.nativeEvent.layout.height)} style={[s.sheet, s.small, { backgroundColor: t.sheet }]}>
-          <Txt size={17} weight={800} style={{ flex: 1 }}>{arriveText(option, depart, to?.timeZone ?? zone, zone)}</Txt>
-          <RiskTag level={worstOf(option.segments)?.level ?? null} />
-          <Icon name="up" color={t.mut} />
-        </Pressable>
-      ) : option ? (
-        <View style={[s.sheet, { height: sheetH, backgroundColor: t.sheet }]}>
-          <Grip up={open ? null : { label: 'Show more', onPress: () => setOpen(true) }}
-            down={open ? { label: 'Show less', onPress: () => setOpen(false) } : compact && !seg ? { label: 'Full map', onPress: () => { setFull(true); setEditing(false); } } : null} />
+      {option ? (
+        <Panel label="Trip panel height" height={sheetH} presets={presets} style={[s.sheet, { backgroundColor: t.sheet }]} onDrag={setDragging}
+          onChange={(h) => { setDragged(h); if (h <= smallest + 30) setEditing(false); }}>
+          {small ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`${arriveText(option, depart, to?.timeZone ?? zone, zone)}. ${levelName(worstOf(option.segments)?.level ?? null)} risk. Show trip`} onPress={() => setDragged(null)}
+              onLayout={(e) => setLineH(e.nativeEvent.layout.height)} style={s.small}>
+              <Txt size={17} weight={800} style={{ flex: 1 }}>{arriveText(option, depart, to?.timeZone ?? zone, zone)}</Txt>
+              <RiskTag level={worstOf(option.segments)?.level ?? null} />
+              <Icon name="up" color={t.mut} />
+            </Pressable>
+          ) : (
           <ScrollView key={seg ? `s${focus}` : 'all'} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 14 }}>
             {seg ? <SegmentDetail seg={seg} alerts={trip.alerts} place={whereIs(seg, option.route.roads)} onBack={() => setFocus(null)} /> : (
               <>
@@ -232,7 +242,7 @@ export default function TripScreen() {
                 <View>
                   <Txt size={18} weight={700} accessibilityRole="header" style={{ marginBottom: 4 }}>Along the way</Txt>
                   {segments.map((x, i) => (
-                    <Pressable key={x.fromMi} accessibilityRole="button" onPress={() => { setFocus(i); setOpen(false); }}
+                    <Pressable key={x.fromMi} accessibilityRole="button" onPress={() => { setFocus(i); setDragged(null); }}
                       style={({ pressed }) => [s.seg, { borderColor: t.line, backgroundColor: pressed ? t.raise : undefined }]}>
                       <RiskIcon level={x.level} size={22} />
                       <View style={{ flex: 1 }}>
@@ -249,7 +259,8 @@ export default function TripScreen() {
               </>
             )}
           </ScrollView>
-        </View>
+          )}
+        </Panel>
       ) : !trip.loading && !trip.error && !(from && to) ? (
         <View onLayout={(e) => setHintH(e.nativeEvent.layout.height)} style={[s.hint, { backgroundColor: t.sheet, bottom: 40 }]}>
           <Txt size={18} weight={700}>See the weather when you&apos;ll get there</Txt>
@@ -271,6 +282,7 @@ export default function TripScreen() {
             setPicking(first ? 'to' : null);
           }} key={picking} />
       ) : null}
+      {spot ? <SpotSheet key={spot.join()} at={spot} onClose={() => setSpot(null)} /> : null}
       {naming !== null ? (
         <Modal visible transparent animationType="fade" onRequestClose={() => setNaming(null)} statusBarTranslucent navigationBarTranslucent>
           <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }}>
@@ -463,7 +475,7 @@ const s = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 6 },
   status: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 12, padding: 12, elevation: 3 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, elevation: 12, boxShadow: '0 -4px 20px #0002' },
-  small: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 16, paddingVertical: 10 },
+  small: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 14 },
   bar: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 60 },
   seg: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, minHeight: 60 },

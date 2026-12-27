@@ -1,10 +1,11 @@
 # Road Trip
 
-Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.4.
+Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.5.
 
 ## Works now
 - Route between addresses, named places or towns in the US and Canada, with alternates, on a real map
-- **Address search:** suggestions as you type (from 3 characters). The search key or **Look up this address** also asks the US Census for a house number the map doesn't have. Without signal, towns built into the app are offered instead
+- **Address search:** suggestions as you type, and your last five picks. A finished US address is also looked up with the US Census for a house number the map doesn't have. Without signal, towns built into the app are offered instead
+- **Hold the map:** add a stop on that spot, or search around it for gas, food, hotels, restrooms or sights
 - Stops with a time at each, reordering, and suggested stops for long trips
 - Risk colors, weather and trip time for when you'd reach each part, including official US weather alerts
 - Saved trips that reopen with their last route and forecast when there's no signal
@@ -13,7 +14,7 @@ Android app that colors a route by the weather forecast at the time you'd reach 
 - **Settings > Backup and restore:** a file with all trips and vehicles, saved to a folder or sent to an app. Restoring adds trips and never deletes any
 - **Send to Maps/Waze:** opens the whole trip in Google Maps, or the next stop in Waze. Those apps do the turn-by-turn directions and choose their own roads
 - **Explore tab:** gas by exit, hotels near towns you'd reach, places to eat, sights, rest areas and the next restrooms, each with your arrival time and the forecast then. Any of them can be added as a stop. Tapping a dot on the map shows what it is, with buttons to add it or get directions
-- **More map:** the trip card folds to one line once there's a route, and an arrow on the bottom panel of each tab shrinks it for a full map
+- **More map:** the trip card folds to one line once there's a route, and the bottom panel on each tab drags all the way up or down by the bar on its top edge (tap the bar for the next preset size)
 - Average fuel prices by area from the US Energy Information Administration, with a free key. No free service gives each station's own price, so **Live price** opens a map search
 - **Check rates:** opens Airbnb, Vrbo, Google Hotels or the hotel's site with the town, and dates and guests where the site accepts them
 - **Settings:** default vehicle, gas brands and memberships, travelers, day/night display, service keys, backup, risk colors, data sources, connection tests and the app version
@@ -42,7 +43,7 @@ Expo Go won't run this app, because the map is a native module. Keep the folder 
 | `node scripts/build-towns.mjs` | Rebuild the town list |
 
 ## Address search
-`src/services/places.ts` asks [Photon](https://photon.komoot.io) for suggestions, the [US Census Geocoder](https://geocoding.geo.census.gov/geocoder/) for exact US addresses, and Open-Meteo for the chosen place's time zone. No keys. Photon's public server is a demo for light use with no guarantees; don't point anything heavy at it. Don't use public Nominatim for suggestions: its policy forbids it. To add a keyed service, write another `Geocoder` there. Census positions are estimated along the street, so they can be a little off.
+`src/services/places.ts` asks Open-Meteo for town names and ZIP codes (it knows small places the built-in list lacks), [Photon](https://photon.komoot.io) for addresses and named places, the [US Census Geocoder](https://geocoding.geo.census.gov/geocoder/) for exact US addresses, and Open-Meteo again for the chosen place's time zone. No keys. Photon's public server is a demo for light use with no guarantees; don't point anything heavy at it. Don't use public Nominatim for suggestions: its policy forbids it. To add a keyed service, write another `Geocoder` there. Census positions are estimated along the street, so they can be a little off.
 
 ## Map places
 Explore reads OpenStreetMap through two free public Overpass servers (`src/services/overpass.ts`). It sends one search at a time for about 75 miles of road, waits as long as a server asks, and keeps results on the phone. A server that runs out of time answers normally with an empty list and a `remark`, which counts as not searched. Missing details are shown as "not listed", never as "no".

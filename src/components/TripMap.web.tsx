@@ -64,9 +64,11 @@ export function TripMap(p: TripMapProps) {
         if (f?.properties.key) latest.current.onPickMark?.(f.properties.key);
         else if (f?.geometry.type === 'Point') {
           const center = f.geometry.coordinates as [number, number];
-          void (m.getSource('marks') as maplibregl.GeoJSONSource).getClusterExpansionZoom(f.properties.cluster_id).then((zoom) => m.jumpTo({ center, zoom: zoom + 0.2 }));
+          void (m.getSource('marks') as maplibregl.GeoJSONSource).getClusterExpansionZoom(f.properties.cluster_id).then((zoom) => m.jumpTo({ center, zoom: zoom + 0.2, padding: { ...latest.current.padding, left: 0, right: 0 } }));
         }
       });
+      // A right click here, or a held finger on a phone's browser
+      m.on('contextmenu', (e) => latest.current.onHold?.([e.lngLat.lng, e.lngLat.lat]));
       // Lets the browser checks find where a dot is on screen
       if (typeof window !== 'undefined') (window as { testMap?: unknown }).testMap = m;
       m.on('click', 'risk-case', (e) => latest.current.onPickSegment(e.features![0].properties.index));
@@ -93,6 +95,7 @@ export function TripMap(p: TripMapProps) {
     if (!area || look || (same && (moved.current || held.current))) return;
     moved.current = false;
     const b = area.split(',').map(Number) as [number, number, number, number];
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     map.fitBounds(b, { duration: 0, padding: { top: top + 36, bottom: bottom + 36, left: 56, right: 56 } });
   }, [map, area, view, top, bottom, look]);
 

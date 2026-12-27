@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { looksLikeAddress, parseAddress } from '../src/domain/address';
+import { completeAddress, looksLikeAddress, parseAddress } from '../src/domain/address';
+import { settle, step } from '../src/domain/panel';
 import { searchTowns } from '../src/domain/towns';
 import { isTrip } from '../src/domain/trips';
 import { zoneFor } from '../src/domain/zones';
@@ -90,11 +91,11 @@ describe('searching', () => {
     expect((await searchPlaces('Mo')).places).toEqual([]);
     expect(s.urls()).toEqual([]);
     await searchPlaces('Moab', { near: [-104.985, 39.739] });
-    expect(s.urls()[0]).toContain('q=Moab&limit=15&lang=en&lat=39.7&lon=-105.0');
+    expect(s.urls().find((u) => u.includes('photon'))).toContain('q=Moab&limit=15&lang=en&lat=39.7&lon=-105.0');
   });
   it('still finds city and state input', async () => {
     services({ photon: { features: [town] } });
-    expect((await searchPlaces('Moab, UT')).places[0]).toMatchObject({ name: 'Moab', region: 'Utah', lat: 38.57 });
+    expect((await searchPlaces('Moab, UT')).places[0]).toMatchObject({ name: 'Moab', region: 'Utah', lat: expect.closeTo(38.57, 1) });
   });
   it('can be cancelled', async () => {
     const ctl = new AbortController();
@@ -142,5 +143,48 @@ describe('choosing a result', () => {
     services({});
     const p = await withTimeZone(found);
     expect(isTrip({ id: 'a', name: 'b', from: p, to: p, stops: [], depart: 0, routeIndex: 0, vehicleId: 'v', updatedAt: 0 })).toBe(true);
+  });
+});
+
+describe('small towns and spelling', () => {
+  const answer = { results: [
+    { name: 'Black Hawk', admin1: 'Colorado', country_code: 'US', latitude: 39.797, longitude: -105.494, timezone: 'America/Denver' },
+    { name: 'Blackhawk', admin1: 'South Dakota', country_code: 'US', latitude: 44.151, longitude: -103.308, timezone: 'America/Denver' },
+  ] };
+  const both = (townsUp: boolean, photon: unknown) => vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const a = url.includes('photon') ? photon : townsUp ? answer : undefined;
+    if (!a) throw new TypeError('network');
+    return new Response(JSON.stringify(a));
+  }));
+  it.each(['Black Hawk SD', 'Black Hawk, SD', 'blackhawk, south dakota'])('finds %s however it is spelled', async (q) => {
+    for (const up of [true, false]) {
+      both(up, { features: [] });
+      expect((await searchPlaces(q)).places.map((p) => [p.name, p.region])).toEqual([['Blackhawk', 'South Dakota']]);
+    }
+  });
+  it('asks Photon with the state spelled out, and keeps other states out', async () => {
+    const other = feature({ type: 'street', name: 'Black Hawk Road', state: 'Iowa' });
+    const near = feature({ type: 'street', name: 'Black Hawk Road', state: 'South Dakota', city: 'Rapid City' }, -103.3, 44.1);
+    both(true, { features: [other, near] });
+    const r = await searchPlaces('Black Hawk, SD');
+    expect(r.places.map((p) => p.name)).toEqual(['Blackhawk', 'Black Hawk Road']);
+    expect(vi.mocked(fetch).mock.calls.map((c) => String(c[0])).join()).toContain('q=Black%20Hawk%2C%20South%20Dakota');
+  });
+  it('reads saint, mount and fort', () => {
+    expect(searchTowns('St Paul, MN')[0].name).toBe('Saint Paul');
+    expect(searchTowns('Ft Collins')[0].name).toBe('Fort Collins');
+  });
+  it('knows when an address is finished', () => {
+    expect([completeAddress('123 Main St, Omaha, NE'), completeAddress('123 Main St 68102'), completeAddress('123 Main St'), completeAddress('Omaha, NE')]).toEqual([true, true, false, false]);
+  });
+});
+
+describe('the drag bar', () => {
+  const presets = [100, 400, 700];
+  it('stays where it was left, or settles on a preset close by', () => {
+    expect([settle(250, presets), settle(420, presets), settle(10, presets), settle(9999, presets)]).toEqual([250, 400, 100, 700]);
+  });
+  it('steps through the presets when tapped', () => {
+    expect([step(100, presets), step(250, presets), step(700, presets), step(400, presets, -1)]).toEqual([400, 400, 100, 100]);
   });
 });

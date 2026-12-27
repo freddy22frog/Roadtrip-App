@@ -77,6 +77,7 @@ export function TripMap(p: TripMapProps) {
       attributionPosition={{ bottom: bottom + 6, right: 8 }}
       onDidFinishLoadingMap={() => setReady(true)}
       onPress={p.onPressMap}
+      onLongPress={(e) => p.onHold?.(e.nativeEvent.lngLat as LngLat)}
       onRegionDidChange={(e) => { if (e.nativeEvent.userInteraction) moved.current = true; }}
       onDidFailLoadingMap={p.onMapError}
     >
@@ -107,7 +108,7 @@ export function TripMap(p: TripMapProps) {
                 else if (typeof id === 'number' && f?.geometry.type === 'Point') {
                   const center = f.geometry.coordinates as LngLat;
                   void (dots.current?.getClusterExpansionZoom(id) ?? Promise.resolve(CLUSTER.maxZoom + 1)).catch(() => CLUSTER.maxZoom + 1)
-                    .then((zoom) => camera.current?.flyTo({ center, zoom: zoom + 0.2, duration: 500 }));
+                    .then((zoom) => camera.current?.flyTo({ center, zoom: zoom + 0.2, duration: 500, padding: { top, bottom, left: 0, right: 0 } }));
                 }
               }}>
                 <Layer id="marks-dot" type="circle" style={{ circleRadius: ['step', ['zoom'], ['case', ['has', 'point_count'], 12, 7], ICON_ZOOM, 12], circleColor: p.theme.sheet, circleStrokeWidth: 2.500, circleStrokeColor: p.theme.ink }} />

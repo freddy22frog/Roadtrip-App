@@ -1,8 +1,8 @@
 const{check,all}=require('./common');
-check(async({open,pick,trip,edit,snap,txt,over,ok})=>{
+check(async({open,pick,trip,edit,snap,txt,over,ok,bar,full,bigger})=>{
 await all(ok,[
 (async()=>{const p=await open();await trip(p);await p.waitForTimeout(800);const B=(n,o)=>p.getByRole('button',{name:n,...o});const arrive=async()=>(await txt(p)).match(/Arrive about[^\n]*\n+([^\n]+)/)[1];
- await B('Show more').click();await B('Share',{exact:true}).click();await p.getByLabel('Name',{exact:true}).fill('Family visit');await B('Save and share').last().click();await p.waitForTimeout(1200);
+ await bigger(p);await B('Share',{exact:true}).click();await p.getByLabel('Name',{exact:true}).fill('Family visit');await B('Save and share').last().click();await p.waitForTimeout(1200);
  let x=await txt(p);ok('saved and shared',/Saved as Family visit/.test(x)&&/Share/.test(x));await snap(p,'30-share');const a=await arrive();
  const sent=await p.evaluate(()=>localStorage.getItem('sent'));const f=JSON.parse(JSON.parse(sent).text);ok('file: one trip, forecast, alerts '+JSON.parse(sent).name+' '+Math.round(sent.length/1024)+' KB',f.kind==='trip'&&f.trips.length===1&&!!f.forecast&&!!f.forecast.alerts);
  const q=await open({w:360,h:720});q.dead=1;const C=(n,o)=>q.getByRole('button',{name:n,...o});const seed=t=>q.evaluate(v=>localStorage.setItem('sent',JSON.stringify({text:v})),JSON.stringify(t));
@@ -16,7 +16,7 @@ await all(ok,[
  await C('Settings').nth(1).click();await q.waitForTimeout(400);await C(/^Backup/).click();await q.waitForTimeout(400);await C('Send backup').click();await q.waitForTimeout(300);ok('backup date shown',/Last backup made/.test(await txt(q)));
  for(const[t,re]of[['junk',/isn.t a Road Trip file/],[JSON.stringify(f).slice(0,5000),/damaged/],[JSON.stringify({...f,version:3}),/newer version/]]){await q.evaluate(v=>localStorage.setItem('sent',JSON.stringify({text:v})),t);await C('Restore from a file').click();await q.waitForTimeout(600);ok('bad file: '+re,re.test(await txt(q)));if(t==='junk')await snap(q,'35-bad');await C('Back').last().click();await q.waitForTimeout(300)}
  ok('no page errors '+p.errs+q.errs,!p.errs.length&&!q.errs.length)})(),
-(async()=>{const p=await open();await trip(p);const B=(n,o)=>p.getByRole('button',{name:n,...o});await B('Show more').click();
+(async()=>{const p=await open();await trip(p);const B=(n,o)=>p.getByRole('button',{name:n,...o});await bigger(p);
  await B(/^Vehicle:/).click();await p.waitForTimeout(400);await B(/^Edit/).first().click();await p.waitForTimeout(300);await p.getByLabel('Name',{exact:true}).fill('Our RV');await B('Save vehicle').click();await p.waitForTimeout(300);await B('Back').click();await p.waitForTimeout(300);
  await B('Save',{exact:true}).click();await p.waitForTimeout(400);await B('Save',{exact:true}).last().click();await p.waitForTimeout(400);await p.locator('a[href="/trips"]').click();await p.waitForTimeout(300);await B('Settings').nth(1).click();await p.waitForTimeout(400);await B(/^Backup/).click();await p.waitForTimeout(400);await B('Save backup to a folder').click();await p.waitForTimeout(300);ok('backup saved',/Backup saved/.test(await txt(p)));await snap(p,'36-backup');
  const sent=await p.evaluate(()=>localStorage.getItem('sent'));const q=await open();await q.evaluate(v=>localStorage.setItem('sent',v),sent);const C=(n,o)=>q.getByRole('button',{name:n,...o});await q.locator('a[href="/trips"]').click();await q.waitForTimeout(300);await C('Settings').nth(1).click();await q.waitForTimeout(400);await C(/^Backup/).click();await q.waitForTimeout(400);await C('Restore from a file').click();await q.waitForTimeout(600);await snap(q,'37-restore');ok('restore preview',/1 trip and 1 vehicle/.test(await txt(q)));await C('Restore',{exact:true}).click();await q.waitForTimeout(300);await C('See my trips').click();await q.waitForTimeout(500);ok('trip restored',/Denver to Salt Lake City/.test(await txt(q)));

@@ -140,18 +140,6 @@ export function Chip({ label, on, onPress, icon, grow, role = 'button' }: { labe
   );
 }
 
-type Step = { label: string; onPress: () => void } | null;
-/** The top edge of a panel, with the arrows that make it bigger or smaller */
-export function Grip({ up, down }: { up: Step; down: Step }) {
-  const t = useTheme();
-  const arrow = (name: 'up' | 'down', step: Step) => (step ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={step.label} onPress={step.onPress} hitSlop={8} style={({ pressed }) => [s.arrow, { backgroundColor: pressed ? t.line : t.raise }]}>
-      <Icon name={name} color={t.mut} />
-    </Pressable>
-  ) : null);
-  return <View style={s.grip}>{arrow('down', down)}{arrow('up', up)}</View>;
-}
-
 /** An icon over its name, so several tabs fit side by side */
 export function Tab({ label, on, onPress, icon }: { label: string; on: boolean; onPress: () => void; icon: keyof typeof ICONS }) {
   const t = useTheme();
@@ -166,8 +154,6 @@ export function Tab({ label, on, onPress, icon }: { label: string; on: boolean; 
 }
 
 const s = StyleSheet.create({
-  grip: { flexDirection: 'row', justifyContent: 'center', gap: 16, paddingVertical: 3 },
-  arrow: { width: 88, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   tab: { flexGrow: 1, flexBasis: 'auto', minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 1, paddingVertical: 3, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 13, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
   btn: { minHeight: 50, borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },

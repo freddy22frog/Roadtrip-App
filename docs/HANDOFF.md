@@ -27,6 +27,9 @@ Explore > Detours lists roads from `src/data/byways.json` (14, mostly western) w
 ## 0.5.4: street addresses
 Search moved from Open-Meteo's town geocoder to Photon, with the US Census for house numbers and `towns.json` without signal (see the README). Time zones come from Open-Meteo when a result is picked, else an estimate by state (`src/domain/zones.ts`). On December 27, 2026 the Census lookup and the time zone call worked for real; Photon reset the connection from the cloud, so its answers have only been mocked. Settings > Connection tests checks both on the phone. Also, addresses can now be in saved and shared trips.
 
+## 0.5.5: search, drag bar, holding the map
+The owner found 0.5.4's search clunky next to Google Maps, and it had lost small towns: the town geocoder is back beside Photon. Holding the map opens `SpotSheet.tsx`, whose searches go through the same one-at-a-time Overpass queue. Not tried on a phone: dragging, holding, and how the map frames under a tall panel.
+
 ## Decisions already made
 - **Free services only, no payment card.** So no Google Places, live pump prices, or hotel ratings. Google's terms also don't allow its places on this map.
 - Google sign-in, sync and a private signing key wait for v2. File sharing and backup cover it for now.
@@ -34,7 +37,7 @@ Search moved from Open-Meteo's town geocoder to Photon, with the US Census for h
 - Navigation is handed to Google Maps or Waze.
 - Settings that rarely change go in the Settings menu. Keep screens uncluttered and the map large.
 - On screen it's "Rest Areas" and "Potty Break", with capitals.
-- Keep the app clean and easy to find your way around. Panels are made bigger or smaller with the arrows on their top edge (`Grip` in `ui.tsx`), not with buttons floating on the map.
+- Keep the app clean and easy to find your way around. Bottom panels are dragged by the bar on their top edge (`Panel.tsx`, snap rules in `domain/panel.ts`), not sized with buttons.
 - The version number shows at the bottom of Settings.
 - Say what isn't known: "not listed", never "no", "closed" or zero.
 - Later: **M4** departure sliders, best time to leave and traffic. **M5** offline maps, PDF and 511 links. **v2** sign-in, elevation, radar and live hotel rates.

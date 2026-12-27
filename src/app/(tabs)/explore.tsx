@@ -5,12 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BYWAYS, DetourCard, withDetour } from '../../components/explore/Detours';
 import { Filters } from '../../components/explore/Filters';
 import { Flash, miles, NavSheet, PlaceRow, useLinks } from '../../components/explore/parts';
+import { SpotSheet } from '../../components/SpotSheet';
+import { BAR, Panel } from '../../components/Panel';
 import { Potty } from '../../components/explore/Potty';
 import { Rates } from '../../components/explore/Rates';
 import { Sheet } from '../../components/Sheet';
 import { markOf, placeIcon } from '../../components/marks';
 import { TripMap } from '../../components/TripMap';
-import { Btn, Chip, Grip, Icon, IconBtn, Notice, Tab, Txt } from '../../components/ui';
+import { Btn, Chip, Icon, IconBtn, Notice, Tab, Txt } from '../../components/ui';
 import type { Along } from '../../domain/corridor';
 import { type Nearby, nearbyByways, removeDetour } from '../../domain/detours';
 import { areaPrice, gradeFor, GRADES } from '../../domain/fuelAreas';
@@ -66,7 +68,20 @@ export default function Explore() {
   const [tapped, setTapped] = useState(0);
   const list = useRef<FlatList<Row>>(null);
   /** The map has the list's space. The list keeps its size out of sight, so it comes back where you left it. */
-  const [full, setFull] = useState(false);
+  /** How tall the panel was left. null is the usual size. */
+  const [dragged, setDragged] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [spot, setSpot] = useState<LngLat | null>(null);
+  const [rootH, setRootH] = useState(0);
+  const [tabsH, setTabsH] = useState(58);
+  const [footH, setFootH] = useState(66);
+  // Smallest leaves only the tabs and Potty Break, largest reaches the top of the screen
+  const space = rootH || height - inset.bottom - 60;
+  const smallest = BAR + tabsH + footH;
+  const usual = space - Math.round(height * 0.24) - inset.top;
+  const largest = space - inset.top;
+  const sheetH = Math.min(dragged ?? usual, largest);
+  const full = !dragging && sheetH <= smallest + 30;
   const [listH, setListH] = useState(0);
   const [cardH, setCardH] = useState(0);
   const [opened, setOpened] = useState<string[]>([]);
@@ -127,11 +142,13 @@ export default function Explore() {
   const chosenDetour = detours.find((d) => d.byway.id === picked);
   const look = tab === 'detours' ? (chosenDetour ? middle(chosenDetour) : null) : tab === 'stay' ? hotels.find((h) => h.place.id === picked)?.place.at ?? town?.at ?? null : visible.find((x) => x.key === picked)?.place.at ?? null;
   const stopPoints = useMemo(() => stops.map((x): LngLat => [x.place.lng, x.place.lat]), [stops]);
-  const padding = useMemo(() => ({ top: inset.top, bottom: full && tapped && picked ? cardH : 0 }), [inset.top, full, tapped, picked, cardH]);
+  // The map keeps some room to work in even under a tall panel
+  const under = Math.min(sheetH, Math.round(space * 0.72));
+  const padding = useMemo(() => ({ top: inset.top, bottom: under + (full && tapped && picked ? cardH : 0) }), [inset.top, under, full, tapped, picked, cardH]);
   useFocusEffect(useCallback(() => {
     if (!full) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (tapped) { setPicked(null); setTapped(0); } else setFull(false);
+      if (tapped) { setPicked(null); setTapped(0); } else setDragged(null);
       return true;
     });
     return () => sub.remove();
@@ -258,10 +275,10 @@ export default function Explore() {
     setTapped(tapped + 1);
     if (!full) toTop();
   };
-  const resize = () => {
-    setFull(!full);
+  const resize = (h: number) => {
+    setDragged(h);
     // The chosen place's card is at the top of the list
-    if (full && tapped) toTop();
+    if (full && h > smallest + 30 && tapped) toTop();
   };
   const cardStyle = (on: boolean) => [s.card, on ? [s.chosen, { borderColor: t.act }] : { borderColor: t.line }];
 
@@ -330,25 +347,25 @@ export default function Explore() {
 
   const data: Row[] = tab === 'detours' ? detours.map((d) => ({ t: 'detour', key: d.byway.id, d })) : tab === 'stay' ? hotels.map((h) => ({ t: 'hotel', key: h.place.id, h })) : rows;
   return (
-    <View style={{ flex: 1, backgroundColor: t.sheet }}>
-      <View style={full ? { flex: 1 } : { height: Math.round(height * 0.24) + inset.top }}>
+    <View style={{ flex: 1, backgroundColor: t.sheet }} onLayout={(e) => setRootH(e.nativeEvent.layout.height)}>
+      <View style={StyleSheet.absoluteFill}>
         <TripMap theme={t} routes={trip.routes.length ? [option.route] : NO_ROUTES} selected={0} segments={option.segments} pieces={timeline.pieces} focus={null} stops={stopPoints} padding={padding}
-          marks={marks} look={look} hold={full} view={tab} me={position.how === 'gps' ? pointAt(option.route, position.mi) : null} onPickMark={pickDot} onPickRoute={noop} onPickSegment={noop} onMapError={noop} />
+          marks={marks} look={look} hold={full} view={tab} me={position.how === 'gps' ? pointAt(option.route, position.mi) : null} onPickMark={pickDot} onHold={setSpot} onPickRoute={noop} onPickSegment={noop} onMapError={noop} />
         {full && tab === 'stay' && town ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Stay near ${town.name}. ${countText}. Change town`} onPress={() => setSheet('towns')} style={({ pressed }) => [s.pill, s.townPill, { top: inset.top + 8, backgroundColor: t.sheet, opacity: pressed ? 0.8 : 1 }]}>
             <View style={{ flexShrink: 1 }}><Txt size={15} weight={700} numberOfLines={1}>{`Near ${town.name}, ${town.region}`}</Txt><Txt size={14} muted>{countText}</Txt></View>
             <Txt size={14} weight={600} color={t.act}>Change</Txt>
           </Pressable>
         ) : full ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.pill, { top: inset.top + 12, backgroundColor: t.sheet }]}><Txt size={15} weight={600}>{countText}</Txt></View> : null}
-        {full && topCard ? <ScrollView style={s.over} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>{topCard}</ScrollView> : null}
+        {full && topCard ? <ScrollView style={[s.over, { bottom: sheetH + 8 }]} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>{topCard}</ScrollView> : null}
       </View>
-      <Grip up={full ? { label: 'Show list', onPress: resize } : null} down={full ? null : { label: 'Full map', onPress: resize }} />
-      <View accessibilityRole="tablist" style={s.tabs}>
+      <Panel label="List panel height" height={sheetH} presets={[smallest, usual, largest]} onChange={resize} onDrag={setDragging} style={[s.panel, { backgroundColor: t.sheet }]}>
+      <View accessibilityRole="tablist" style={s.tabs} onLayout={(e) => setTabsH(e.nativeEvent.layout.height)}>
         {TABS.map(([k, l, icon]) => <Tab key={k} icon={icon} label={l} on={k === tab} onPress={() => { setTab(k); pickRow(null); }} />)}
       </View>
       {done ? <DoneNote done={done} loading={trip.loading} error={trip.error} route={trip.options[trip.index]?.route.name} end={end} noWeather={noWeather} onUndo={() => { trip.setStops(done.before); setDone(null); }} onClose={() => setDone(null)} /> : null}
-      <View style={full ? { height: 0, overflow: 'hidden' } : { flex: 1 }} onLayout={(e) => { if (!full) setListH(e.nativeEvent.layout.height); }} importantForAccessibility={full ? 'no-hide-descendants' : 'auto'} aria-hidden={full}>
-      <FlatList ref={list} key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={<>{full ? null : topCard}{header}</>} initialNumToRender={12} windowSize={9} style={full ? { height: listH, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
+      <View style={full ? { height: 0, overflow: 'hidden' } : { flex: 1 }} onLayout={(e) => { if (!full && !dragging) setListH(e.nativeEvent.layout.height); }} importantForAccessibility={full ? 'no-hide-descendants' : 'auto'} aria-hidden={full}>
+      <FlatList ref={list} key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={<>{full ? null : topCard}{header}</>} initialNumToRender={12} windowSize={9} style={full ? { height: listH, flexGrow: 0 } : dragging ? { flex: 1, minHeight: listH } : { flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
         ListEmptyComponent={(tab === 'detours' ? undefined : tab === 'stay' ? stay.loading || stay.error : source.searching || !source.ready || missing.length) ? undefined : (
           <View style={{ gap: 12, paddingVertical: 20 }}>
             <Txt muted style={{ textAlign: 'center' }}>{starsEmpty ? 'No favorite brands yet.' : filtered ? 'No stations match these filters ahead of you.' : tab === 'detours' ? 'None of the built-in scenic byways is near the rest of this route.' : tab === 'stay' ? 'No hotels are listed here. Check rates still searches the whole town.' : 'Nothing is listed ahead on this route.'}</Txt>
@@ -357,11 +374,13 @@ export default function Explore() {
         )}
         ListFooterComponent={data.length ? <Txt size={13} muted style={{ paddingTop: 14 }}>{`${tab === 'fuel' && !ev && prices.state === 'ok' ? 'Averages come from the US Energy Information Administration. The pump price will differ. ' : ''}${tab === 'detours' ? 'A short built-in list of well-known byways, mostly in the West.' : 'Places from OpenStreetMap. Some are missing or out of date.'}`}</Txt> : undefined} />
       </View>
-      <View style={[s.foot, { borderColor: t.line }]}><Btn icon="potty" label="Potty Break" onPress={openPotty} /></View>
+      <View style={[s.foot, { borderColor: t.line }]} onLayout={(e) => setFootH(e.nativeEvent.layout.height)}><Btn icon="potty" label="Potty Break" onPress={openPotty} /></View>
+      </Panel>
 
       {sheet === 'potty' ? <Potty list={restrooms} position={position} place={here} zone={zone} locating={locating} searching={!!road.searching || !road.ready} missingAhead={ahead ? Math.max(ahead[0], position.mi) : null}
         error={road.error ? explain(road.error) : null} onRetry={road.retry} onLocate={() => void locate()} onClose={() => setSheet(null)}
         kids={{ limit: choices.kids, onLimit: (m) => choose({ kids: m }), plan: kids, planned: stops.length - kept.length, onPlan: setBreaks, busy: trip.loading }} /> : null}
+      {spot ? <SpotSheet key={spot.join()} at={spot} onClose={() => setSpot(null)} /> : null}
       {sheet === 'filters' ? <Filters choices={choices} large={large} grade={grade} ev={ev} left={left} range={range} onLeft={setLeft} onChange={choose} onBrands={() => { setSheet(null); router.push('/settings/gas'); }} onClose={() => setSheet(null)} /> : null}
       {sheet === 'towns' ? (
         <Sheet title="Stay near" onClose={() => setSheet(null)}>
@@ -498,6 +517,7 @@ const s = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: 4, paddingHorizontal: 10, paddingBottom: 8 },
   pill: { position: 'absolute', left: 12, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, elevation: 3, boxShadow: '0 1px 6px #0003' },
   townPill: { right: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 5 },
-  over: { position: 'absolute', left: 12, right: 12, bottom: 8, maxHeight: '62%', borderRadius: 14 },
+  over: { position: 'absolute', left: 12, right: 12, maxHeight: '55%', borderRadius: 14 },
+  panel: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden', elevation: 8, boxShadow: '0 -1px 10px #0003' },
   foot: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1 },
 });

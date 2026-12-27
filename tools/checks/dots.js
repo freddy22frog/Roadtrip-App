@@ -1,8 +1,8 @@
 const{check,all}=require('./common');
 check(async({open,pick,trip,edit,snap,txt,over,ok})=>{
 const run=async(o,tag)=>{const p=await open(o);const B=(n,q)=>p.getByRole('button',{name:n,...q});await trip(p);await p.locator('a[href="/explore"]').click();await p.waitForTimeout(6500);await snap(p,'70-dots'+tag);
- const map=()=>p.evaluate(()=>{const m=window.testMap,c=m.getCanvas().getBoundingClientRect();return m.queryRenderedFeatures({layers:['marks-dot','chosen-dot']}).map(f=>{const q=m.project(f.geometry.coordinates);return{x:q.x+c.left,y:q.y+c.top,...f.properties}}).filter(f=>f.x>20&&f.x<c.width-20&&f.y>60&&f.y<c.height-20)});
- const go=(lng,lat,z)=>p.evaluate(a=>window.testMap.jumpTo({center:[a[0],a[1]],zoom:a[2]}),[lng,lat,z]);
+ const map=()=>p.evaluate(()=>{const m=window.testMap,c=m.getCanvas().getBoundingClientRect();return m.queryRenderedFeatures({layers:['marks-dot','chosen-dot']}).map(f=>{const q=m.project(f.geometry.coordinates);return{x:q.x+c.left,y:q.y+c.top,...f.properties}}).filter(f=>f.x>20&&f.x<c.width-20&&f.y>60&&f.y<document.querySelector('[aria-label="List panel height"]').getBoundingClientRect().y-20)});
+ const go=(lng,lat,z)=>p.evaluate(a=>{const m=window.testMap,c=m.getCanvas().getBoundingClientRect(),y=document.querySelector('[aria-label="List panel height"]').getBoundingClientRect().y;m.jumpTo({center:[a[0],a[1]],zoom:a[2],padding:{top:0,left:0,right:0,bottom:c.bottom-y}})},[lng,lat,z]);
  const card=()=>p.evaluate(()=>{const e=[...document.querySelectorAll('*')].find(e=>e.childElementCount===0&&/^Selected on map/.test(e.textContent));if(!e)return null;const r=e.getBoundingClientRect();return{y:r.y,t:e.closest('div').parentElement.parentElement.innerText.replace(/\n+/g,' | ')}});
  const tap=async f=>{await p.mouse.click(f.x+5,f.y+5);await p.waitForTimeout(180);if(tag==='')await snap(p,'71-flash');await p.waitForTimeout(1600)};
  // number dot separates

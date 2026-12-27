@@ -26,11 +26,34 @@ export function parseAddress(q: string): Address | null {
     }
     rest = [...rest.slice(0, -1), ...(words.length ? [words.join(' ')] : [])];
   }
-  return { number: first[1], street: first[2], city: rest[rest.length - 1] ?? null, state, zip };
+  // A ZIP typed straight after the street, with no commas
+  const bare = !last ? first[2].match(/\s(\d{5})(?:-\d{4})?$/) : null;
+  if (bare) zip = bare[1];
+  return { number: first[1], street: bare ? first[2].slice(0, bare.index) : first[2], city: rest[rest.length - 1] ?? null, state, zip };
 }
 
 /** A house number and street, with enough around it to be worth an exact lookup in the US */
 export function looksLikeAddress(q: string): boolean {
   const a = parseAddress(q);
   return !!a && !!(a.state || a.zip || a.city || SUFFIX.test(a.street!));
+}
+
+/** Spelled one way however it's typed: "Black Hawk" and "Blackhawk", "St. Paul" and "Saint Paul" */
+export const squash = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/\bst\b\.?/g, 'saint').replace(/\bmt\b\.?/g, 'mount').replace(/\bft\b\.?/g, 'fort').replace(/[^a-z0-9]/g, '');
+
+/** A town and state from "Moab", "Moab, UT", "Moab UT" or "Moab, Utah" */
+export function parseTown(q: string): { name: string; state: string | null } {
+  const [first, second = ''] = q.split(',').map((s) => s.trim());
+  const typed = second.replace(/\s*\d{5}.*$/, '');
+  if (typed) return { name: first, state: stateCode(typed.length === 2 ? typed.toUpperCase() : typed) };
+  const words = first.split(/\s+/);
+  const tail = words[words.length - 1].toUpperCase();
+  return words.length > 1 && tail.length === 2 && stateCode(tail) ? { name: words.slice(0, -1).join(' '), state: tail } : { name: first, state: null };
+}
+
+/** Enough to find one building: a ZIP, or a town and state */
+export function completeAddress(q: string): boolean {
+  const a = parseAddress(q);
+  return !!a && !!(a.zip || (a.city && a.state));
 }

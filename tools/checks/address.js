@@ -6,7 +6,7 @@ check(async({open,snap,txt,over,ok})=>{const p=await open({w:360,h:740});const B
  p.on('request',r=>{if(/valhalla/.test(r.url()))routed.push(r.postData())});
  const box=()=>p.getByPlaceholder(/Address, city/);
  await B('Choose start',{exact:true}).last().click();await box().pressSequentially('Denver, CO',{delay:60});await p.waitForTimeout(900);ok('typing asks once: '+asked.length,asked.length===1);await B(/^Denver/).last().click();await p.waitForTimeout(1200);
- await box().fill('123 Main St, Omaha, NE 68102');await p.waitForTimeout(900);ok('Census not asked while typing',!census.length);await snap(p,'70-typed');
- await box().press('Enter');await p.waitForTimeout(900);let x=await txt(p);await snap(p,'71-address');ok('address found',/123 Main St\s+Omaha, NE 68102/.test(x)&&census.length===1);ok('fits 360',await over(p));
+ await box().fill('123 Main St, Omaha, NE 68102');await p.waitForTimeout(700);ok('Census waits for a pause',!census.length);await snap(p,'70-typed');
+ await p.waitForTimeout(1500);let x=await txt(p);await snap(p,'71-address');ok('address found',/123 Main St\s+Omaha, NE 68102/.test(x)&&census.length===1);ok('fits 360',await over(p));
  await B(/^123 Main St/).click();await p.waitForTimeout(4000);x=await txt(p);await snap(p,'72-route');ok('trip uses the address',/Denver to 123 Main St|123 Main St, Omaha/.test(x));ok('routed to its coordinates',routed.some(b=>/"lat":41.25,"lon":-95.94/.test(b)));
  ok('no page errors '+p.errs,!p.errs.length)});
