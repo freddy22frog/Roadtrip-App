@@ -74,6 +74,7 @@ input[type=range]{height:44px;accent-color:var(--act);min-width:0}
 .two{display:flex;gap:10px}.two label{flex:1;display:grid;gap:5px;font-size:13.5px;color:var(--mut)}
 .range{border:2px solid var(--act);border-radius:14px;padding:12px 14px}
 .list .sw{border-bottom:1px solid var(--line);padding:6px 0;min-height:58px}.list .sw span{flex:1;display:grid}.list small{color:var(--mut);font-size:13.5px}
+.pick i{width:24px!important;height:24px!important;border-radius:50%!important;background:none!important;border:2px solid var(--border)}.pick i:after{display:none}.pick[aria-pressed=true] i{border:7px solid var(--act)}
 .card{border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .card button{display:flex;gap:10px;width:100%;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);align-items:center;min-height:60px}.card button:last-child{border:0}
 .card small{display:block;color:var(--mut);font-size:13.5px}.card em{font-style:normal;font-weight:700;color:var(--act);margin-left:auto}
@@ -91,7 +92,7 @@ input[type=range]{height:44px;accent-color:var(--act);min-width:0}
 <div><h1>First-run setup</h1><p style="margin-top:8px">Shown once, the first time the app opens. Click through it, or swipe sideways.</p></div>
 <fieldset><legend>Display</legend><div class="seg" id="theme"><button value="day">Day</button><button value="night">Night</button></div></fieldset>
 <button class="btn q" id="again">Start over</button>
-<div><b>Not in the app yet</b><ul style="margin-top:6px"><li>This whole setup flow</li><li>Walmart+, Love's Connect and Pilot rewards</li><li>Favoring stations you have a membership for</li><li>Road closures and 511 reports</li></ul></div>
+<div><b>Not in the app yet</b><ul style="margin-top:6px"><li>This whole setup flow</li><li>Walmart+, Love's Connect and Pilot rewards</li><li>Favoring stations you have a membership for</li><li>Daily driving limit, overnight stops and day or night preference</li><li>Road closures and 511 reports</li></ul></div>
 </aside>
 </main>
 <script>
@@ -104,9 +105,12 @@ function preset(kind,fuel){const[,mpg,tank,wind]=KINDS[kind];
  return{mpg:Math.round(mpg*(fuel==='hybrid'?1.4:1)),tank,wind:!!wind}}
 const STOPS=["Love's","Pilot / Flying J","TA / Petro","Buc-ee's","Maverik","QuikTrip","Kwik Trip","Wawa","Sheetz","Casey's","Circle K","Shell","Chevron"];
 const CLUBS=[['Costco','Costco pumps only show if this is on'],["Sam's Club","Sam's Club pumps only show if this is on"],['Walmart+','Marks Murphy USA and Walmart pumps'],["Love's Connect","Marks Love's"],['Pilot / Flying J rewards','Marks Pilot and Flying J']];
-const fresh=()=>({step:0,slide:0,skipped:false,done:false,kind:'suv',fuel:'regular',name:'',...preset('suv','regular'),stops:[],clubs:[],offRoute:false});
+const fresh=()=>({step:0,slide:0,skipped:false,done:false,kind:'suv',fuel:'regular',name:'',...preset('suv','regular'),stops:[],clubs:[],offRoute:false,maxHours:0,when:'any'});
 let S=fresh(),theme=matchMedia('(prefers-color-scheme:dark)').matches?'night':'day';
-const STEPS=['Welcome','Your vehicle','Gas stops','Memberships','All set'];
+const STEPS=['Welcome','Your vehicle','Gas stops','Memberships','Driving habits','All set'];
+const LAST=STEPS.length-1;
+const HOURS=[[0,'No limit'],[4,'4 hours'],[6,'6 hours'],[8,'8 hours'],[10,'10 hours'],[12,'12 hours']];
+const WHEN={any:['Anytime','No preference'],day:['Daytime','Aim to arrive before dark'],night:['Nighttime','I like quieter overnight roads']};
 const range=()=>S.mpg>0&&S.tank>0?Math.round(S.mpg*S.tank):null;
 const ev=()=>S.fuel==='ev';
 const sum=()=>range()===null?'Enter both numbers to see your range':`${S.tank} ${ev()?'kWh':'gal'} × ${S.mpg} ${ev()?'mi/kWh':'MPG'} = about ${range()} mi`;
@@ -137,20 +141,24 @@ function body(){
  if(S.step===3)return`<h2>Any memberships?</h2><p class="mut">Nothing to sign in to. This only tells the app what to show first.</p>
   <div class="list">${CLUBS.map(([n,note])=>`<button class="sw" role="switch" aria-checked="${S.clubs.includes(n)}" data-club="${esc(n)}"><span><b>${n}</b><small>${note}</small></span><i></i></button>`).join('')}
   <button class="sw" role="switch" aria-checked="${S.offRoute}" data-off><span><b>Go a little out of the way</b><small>Show my membership stations even if slightly off route</small></span><i></i></button></div>`;
+ if(S.step===4)return`<h2>How do you like to drive?</h2><p class="mut">Used to suggest when to leave and where to stop for the night.</p>
+  <h3>Most driving in one day</h3><div class="chips">${HOURS.map(([v,l])=>chip('hours',String(v),l,S.maxHours===v)).join('')}</div>
+  <p class="sm mut">${S.maxHours?`Longer trips would get an overnight stop about every ${S.maxHours} hours of driving.`:'No overnight stops are suggested.'}</p>
+  <h3>When you like to drive</h3><div class="list">${Object.entries(WHEN).map(([k,[n,note]])=>`<button class="sw pick" data-when="${k}" aria-pressed="${S.when===k}"><span><b>${n}</b><small>${note}</small></span><i></i></button>`).join('')}</div>`;
  const row=(to,h,v)=>`<button data-to="${to}"><span><small>${h}</small><b>${v}</b></span><em>Change</em></button>`;
  return`<h2>You're all set</h2><p class="mut">${S.skipped?'Using the usual starting choices for anything you skipped.':'Here\'s what will be saved.'}</p>
-  <div class="card">${row(1,'Vehicle',esc(S.name.trim()||KINDS[S.kind][0]))}${row(1,'Fuel and range',`${FUELS[S.fuel]}, ${range()===null?'range not set':'about '+range()+' mi'}`)}${row(2,'Favorite stops',S.stops.join(', ')||'None')}${row(3,'Memberships',S.clubs.join(', ')||'None')}${row(3,'Off-route membership stations',S.offRoute?'Shown':'Not shown')}</div>
+  <div class="card">${row(1,'Vehicle',esc(S.name.trim()||KINDS[S.kind][0]))}${row(1,'Fuel and range',`${FUELS[S.fuel]}, ${range()===null?'range not set':'about '+range()+' mi'}`)}${row(2,'Favorite stops',S.stops.join(', ')||'None')}${row(3,'Memberships',S.clubs.join(', ')||'None')}${row(3,'Off-route membership stations',S.offRoute?'Shown':'Not shown')}${row(4,'Most driving in a day',HOURS.find(h=>h[0]===S.maxHours)[1])}${row(4,'Time of day',WHEN[S.when][0])}</div>
   <p class="sm mut">You can change all of this later in Settings and Vehicle.</p>`}
 function render(keep){
  const p=$('#pane'),y=p.scrollTop,at=document.activeElement&&document.activeElement.closest('.pane')?[...p.querySelectorAll('button,input')].indexOf(document.activeElement):-1;
  document.documentElement.dataset.theme=theme;$$('#theme button').forEach(b=>b.setAttribute('aria-pressed',b.value===theme));
- $('#top').innerHTML=S.done?'':`<div class="prog" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="${S.step+1}" aria-label="Step ${S.step+1} of 5, ${STEPS[S.step]}">${STEPS.map((_,i)=>`<i class="${i<=S.step?'on':''}"></i>`).join('')}</div>${S.step<4?'<button class="skip" id="skip">Skip for now</button>':''}`;
+ $('#top').innerHTML=S.done?'':`<div class="prog" role="progressbar" aria-valuemin="1" aria-valuemax="6" aria-valuenow="${S.step+1}" aria-label="Step ${S.step+1} of 6, ${STEPS[S.step]}">${STEPS.map((_,i)=>`<i class="${i<=S.step?'on':''}"></i>`).join('')}</div>${S.step<LAST?'<button class="skip" id="skip">Skip for now</button>':''}`;
  p.innerHTML=body();p.scrollTop=keep?y:0;if(keep&&at>=0)p.querySelectorAll('button,input')[at]?.focus({preventScroll:true});
- $('#foot').innerHTML=S.done?'<button class="btn q" id="restart" style="flex:1">Replay the setup</button>':`${S.step||S.slide?'<button class="btn q" id="back">Back</button>':''}<button class="btn" id="next">${S.step===4?'Start Planning':'Next'}</button>`}
+ $('#foot').innerHTML=S.done?'<button class="btn q" id="restart" style="flex:1">Replay the setup</button>':`${S.step||S.slide?'<button class="btn q" id="back">Back</button>':''}<button class="btn" id="next">${S.step===LAST?'Start Planning':'Next'}</button>`}
 function move(by){
  if(S.done)return;
  if(S.step===0&&S.slide+by>=0&&S.slide+by<SLIDES.length)S.slide+=by;
- else if(by>0){if(S.step===4)S.done=true;else S.step++}
+ else if(by>0){if(S.step===LAST)S.done=true;else S.step++}
  else if(S.step>0)S.step--;
  render()}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -158,12 +166,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.id==='again'||b.id==='restart'){S=fresh();return render()}
  if(b.parentNode.id==='theme'){theme=b.value;return render(true)}
  // Skipping leaves every unanswered choice at its starting value
- if(b.id==='skip'){S.skipped=true;S.step=4;if(range()===null)Object.assign(S,preset(S.kind,S.fuel));return render()}
+ if(b.id==='skip'){S.skipped=true;S.step=LAST;if(range()===null)Object.assign(S,preset(S.kind,S.fuel));return render()}
  if(d.slide){S.slide=+d.slide;return render()}
  if(d.to){S.step=+d.to;return render()}
  if(d.g==='kind'){S.kind=d.v;Object.assign(S,preset(S.kind,S.fuel))}
  else if(d.g==='fuel'){S.fuel=d.v;Object.assign(S,preset(S.kind,S.fuel))}
  else if(d.g==='stops')S.stops=S.stops.includes(d.v)?S.stops.filter(x=>x!==d.v):[...S.stops,d.v];
+ else if(d.g==='hours')S.maxHours=+d.v;
+ else if(d.when)S.when=d.when;
  else if(d.club)S.clubs=S.clubs.includes(d.club)?S.clubs.filter(x=>x!==d.club):[...S.clubs,d.club];
  else if('off'in d)S.offRoute=!S.offRoute;else return;
  render(true)});
