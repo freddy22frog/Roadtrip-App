@@ -76,6 +76,8 @@ Run these in the background. A new cloud session starts without the Android tool
 tools/android/setup.sh               # about 1 minute, 3 GB
 tools/android/build.sh fresh         # about 11 minutes the first time, then under 1
 ```
+A new session may also need Java 17 (`apt-get install -y openjdk-17-jdk-headless`). If Maven Central answers 429 (too many requests), add a Gradle init script in `~/.gradle/init.d` that lists `https://maven-central.storage-download.googleapis.com/maven2/`, Google's copy, first for plugins and libraries.
+
 Use `fresh` after changing the version, `app.json` or a package. The signature it prints must start with `fac61745`, or the app won't install over the old one.
 
 ### Testing on an emulator
