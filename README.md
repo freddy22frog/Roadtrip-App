@@ -1,30 +1,46 @@
 # Road Trip
 
-Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.5.
+An Android app that colors your route by the weather you'll meet **at the time you get there**.
 
-## Works now
-- Route between addresses, named places or towns in the US and Canada, with alternates, on a real map
-- **Address search:** suggestions as you type, and your last five picks. A finished US address is also looked up with the US Census for a house number the map doesn't have. Without signal, towns built into the app are offered instead
-- **Hold the map:** add a stop on that spot, or search around it for gas, food, hotels, restrooms or sights
-- Stops with a time at each, reordering, and suggested stops for long trips
-- Risk colors, weather and trip time for when you'd reach each part, including official US weather alerts
-- Saved trips that reopen with their last route and forecast when there's no signal
-- Vehicles with fuel use, range, optional cost and earlier wind warnings
-- **Share road trip:** sends one trip as a file, with its route, vehicle and latest forecast. The other phone needs this app. Tapping the file, or **My trips > Open a shared trip**, shows a preview first
-- **Settings > Backup and restore:** a file with all trips and vehicles, saved to a folder or sent to an app. Restoring adds trips and never deletes any
-- **Send to Maps/Waze:** opens the whole trip in Google Maps, or the next stop in Waze. Those apps do the turn-by-turn directions and choose their own roads
-- **Explore tab:** gas by exit, hotels near towns you'd reach, places to eat, sights, rest areas and the next restrooms, each with your arrival time and the forecast then. Any of them can be added as a stop. Tapping a dot on the map shows what it is, with buttons to add it or get directions
-- **More map:** the trip card folds to one line once there's a route, and the bottom panel on each tab drags all the way up or down by the bar on its top edge (tap the bar for the next preset size)
-- Average fuel prices by area from the US Energy Information Administration, with a free key. No free service gives each station's own price, so **Live price** opens a map search
-- **Check rates:** opens Airbnb, Vrbo, Google Hotels or the hotel's site with the town, and dates and guests where the site accepts them
-- **Settings:** default vehicle, gas brands and memberships, travelers, day/night display, service keys, backup, risk colors, data sources, connection tests and the app version
+[Screenshots](docs/screenshots) · [Latest release](https://github.com/freddy22frog/Roadtrip-App/releases/latest) · [Changelog](CHANGELOG.md)
 
+| ![Route colored by forecast risk](./docs/screenshots/01-route-risk-map.png) | ![Departure day and time picker](./docs/screenshots/02-departure.png) | ![Conditions listed in driving order](./docs/screenshots/03-along-the-way.png) |
+|:---:|:---:|:---:|
+| **Risk map**<br>Each stretch colored for when you'd be there | **Departure**<br>Change when you leave | **Along the way**<br>Hazards and delays in driving order |
 
-**Kids aboard** (in the Potty Break sheet): plans 15 minute breaks so no drive is longer than 60, 90 or 120 minutes, at gas stations first, and says where no restroom is listed.
+| ![Gas stations along the route](./docs/screenshots/04-explore-fuel.png) | ![Hotels in a town on the route](./docs/screenshots/05-explore-stay.png) |
+|:---:|:---:|
+| **Fuel**<br>Stations by where you'll pass them | **Stay**<br>Hotels, with links to check rates |
 
-**Scenic detours** (Explore > Detours): well-known byways near your route, compared with the main road for time, miles and weather risk, then added or removed with one tap. High roads that usually close in winter are marked. The list is short and built in, mostly western states.
-## Not in this version
-Google sign-in and sync (planned for v2), the departure chart, offline map background, PDF and 511. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop. Alerts don't cover Canada. Shared trips are copies, so send the file again after changes.
+<sub>Screenshots are from the browser preview with made-up weather. Version 0.5.5.</sub>
+
+## Features
+- **Weather by arrival time:** risk colors, delays and official US weather alerts for each part of the route
+- **Trip planning:** addresses, places or towns in the US and Canada, alternate routes, stops, and saved trips that open without signal
+- **Explore:** gas, hotels, food, sights, rest areas and scenic detours along the way
+- **On the road:** Potty Break finds the next restrooms, and Kids aboard plans breaks
+- **Hold the map** to add a stop or search around a spot
+- **Send to Maps/Waze** for turn-by-turn directions, which choose their own roads
+- **Share and back up** trips as files
+
+Gas prices are area averages, and need a free US Energy Information Administration key. No free service gives each station's price, so **Live price** opens a map search. Hotel rates are checked on the booking sites.
+
+## Tech stack
+Expo SDK 58, React Native 0.88, Expo Router, TypeScript and MapLibre. No server of its own: the phone calls public services directly.
+
+| For | Service | Key |
+|---|---|---|
+| Forecast | [Open-Meteo](https://open-meteo.com) (free for non-commercial use, CC BY 4.0) | none |
+| Official alerts | US National Weather Service | none |
+| Routes | Valhalla server run by FOSSGIS | none |
+| Map | [OpenFreeMap](https://openfreemap.org), © OpenStreetMap contributors | none |
+| Search | Open-Meteo, [Photon](https://photon.komoot.io), US Census Geocoder | none |
+| Places | OpenStreetMap through Overpass | none |
+| Town list | [GeoNames](https://www.geonames.org), CC BY 4.0 | built in |
+| Traffic delay, gas prices (optional) | TomTom, EIA, HERE, Google | your own |
+
+## Not built yet
+A departure-time slider and best time to leave, road conditions and closures (511), offline map background, PDF, Google sign-in and sync, radar, live hotel rates, and iOS. Alerts don't cover Canada. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop.
 
 ## Build on Windows
 1. Install Node 22, JDK 17 and Android Studio (with an Android SDK).
