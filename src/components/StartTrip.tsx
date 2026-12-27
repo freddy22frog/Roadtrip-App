@@ -21,7 +21,7 @@ export function StartTrip({ to, stops, stopEta, depart, arrive, zone, onLeaveNow
   const places = [...left.map((s) => s.place), to];
   const parts = googleTrip(places);
   return (
-    <Sheet title="Start trip" onClose={onClose}>
+    <Sheet title="Send to Maps/Waze" onClose={onClose}>
       {Math.abs(depart - now) > 300 ? (
         <Notice level={null}>
           <Txt>{`This trip is planned to leave ${weekday(depart, zone)}, ${monthDay(depart, zone)} at ${clock(depart, zone)}. Forecasts and arrival times use that.`}</Txt>

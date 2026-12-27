@@ -43,6 +43,10 @@ export default function TripScreen() {
   const [timing, setTiming] = useState(false);
   const [starting, setStarting] = useState(false);
   const [open, setOpen] = useState(false);
+  /** The full card is showing though there's a route */
+  const [editing, setEditing] = useState(false);
+  /** The map has the whole screen, with only a summary line below */
+  const [full, setFull] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
   const [topH, setTopH] = useState(150);
@@ -56,7 +60,16 @@ export default function TripScreen() {
   const zone = from?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const segments = option?.segments ?? [];
   const seg = focus === null ? null : segments[focus] ?? null;
-  const sheetH = !option ? 0 : Math.round((height - inset.bottom) * (open ? 0.68 : 0.4));
+  const [lineH, setLineH] = useState(64);
+  const small = full && !seg;
+  const compact = !!option && !!from && !!to && !editing && !trip.error;
+  // A changed route folds the card away once it's ready
+  const [busy, setBusy] = useState(trip.loading);
+  if (busy !== trip.loading) {
+    setBusy(trip.loading);
+    if (!trip.loading) setEditing(false);
+  }
+  const sheetH = !option ? 0 : small ? lineH : Math.round((height - inset.bottom) * (open ? 0.68 : 0.4));
   const [hintH, setHintH] = useState(230);
   const covered = option ? sheetH : hintH + 40;
   const stopPoints = useMemo(() => stops.map((x): [number, number] => [x.place.lng, x.place.lat]), [stops]);
@@ -65,14 +78,16 @@ export default function TripScreen() {
   // A key may have been added in Settings
   useFocusEffect(recheckTraffic);
   const back = useCallback(() => {
-    if (focus === null && !open) return;
+    if (focus === null && !editing && !full && !open) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (focus !== null) setFocus(null);
+      else if (editing) setEditing(false);
+      else if (full) setFull(false);
       else setOpen(false);
       return true;
     });
     return () => sub.remove();
-  }, [focus, open]);
+  }, [focus, editing, full, open]);
   useFocusEffect(back);
 
   // The map library stays silent when it has no signal, so ask its server directly
@@ -107,6 +122,7 @@ export default function TripScreen() {
 
   const change = (f: () => void) => { setFocus(null); f(); };
   const nameIt = () => { setSending(false); setNaming(`${from?.name} to ${to?.name}`); };
+  const stopCount = stops.length ? `, ${stops.length} ${stops.length === 1 ? 'stop' : 'stops'}` : '';
   const leaveText = `${weekday(depart, zone)}, ${monthDay(depart, zone)}, ${clock(depart, zone)}`;
 
   return (
@@ -115,11 +131,20 @@ export default function TripScreen() {
         padding={padding}
         onPickRoute={(i) => change(() => trip.select(i))}
         onPickSegment={(i) => setFocus(i)}
+        onPressMap={() => setEditing(false)}
         onMapError={() => setMapFailed(true)} />
 
       <View style={[s.top, { top: inset.top + 8 }]} pointerEvents="box-none" onLayout={(e) => setTopH(inset.top + 8 + e.nativeEvent.layout.height)}>
         <View style={[s.card, { backgroundColor: t.sheet }]}>
-          <View style={{ flex: 1 }}>
+          {compact ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`${from.name} to ${to.name}. Leave ${leaveText}${stopCount}. Edit trip`} onPress={() => setEditing(true)} style={({ pressed }) => [s.bar, { opacity: pressed ? 0.6 : 1 }]}>
+              <View style={{ flex: 1 }}>
+                <Txt weight={700} numberOfLines={2}>{`${from.name} to ${to.name}`}</Txt>
+                <Txt size={14} muted numberOfLines={1}>{`${leaveText}${stopCount}`}</Txt>
+              </View>
+              <Txt size={14} weight={600} color={t.act}>Edit</Txt>
+            </Pressable>
+          ) : <View style={{ flex: 1 }}>
             <Field label="From" value={from ? label(from) : 'Choose start'} onPress={() => setPicking('from')} empty={!from} />
             <View style={{ height: 1, backgroundColor: t.line }} />
             <Field label="Stops" value={stops.length ? stops.map((x) => x.place.name).join(', ') : 'Add a stop'} onPress={() => (stops.length ? router.push('/stops') : setPicking('stop'))} empty={!stops.length} action={stops.length ? 'Edit' : undefined} />
@@ -127,10 +152,11 @@ export default function TripScreen() {
             <Field label="To" value={to ? label(to) : 'Choose destination'} onPress={() => setPicking('to')} empty={!to} />
             <View style={{ height: 1, backgroundColor: t.line }} />
             <Field label="Leave" value={leaveText} onPress={() => setTiming(true)} action="Edit" />
-          </View>
+          </View>}
           <View style={{ gap: 8 }}>
             <IconBtn name="gear" label="Settings" onPress={() => router.push('/settings')} />
-            {from && to ? <IconBtn name="swap" label="Swap start and destination" onPress={() => change(() => trip.setPlaces(to, from, [...stops].reverse()))} /> : null}
+            {from && to && !compact ? <IconBtn name="swap" label="Swap start and destination" onPress={() => change(() => trip.setPlaces(to, from, [...stops].reverse()))} /> : null}
+            {editing && option && !trip.error ? <IconBtn name="up" label="Hide trip details" onPress={() => setEditing(false)} /> : null}
           </View>
         </View>
         {trip.loading ? (
@@ -148,7 +174,17 @@ export default function TripScreen() {
         ) : null}
       </View>
 
-      {option ? (
+      {compact && !seg ? (
+        <View style={[s.corner, { top: topH + 8 }]}><IconBtn name={full ? 'shrink' : 'expand'} label={full ? 'Smaller map' : 'Full map'} onPress={() => { setFull(!full); setOpen(false); setEditing(false); }} /></View>
+      ) : null}
+      {option && small ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${arriveText(option, depart, to?.timeZone ?? zone, zone)}. ${levelName(worstOf(option.segments)?.level ?? null)} risk. Show trip`} onPress={() => setFull(false)}
+          onLayout={(e) => setLineH(e.nativeEvent.layout.height)} style={[s.sheet, s.small, { backgroundColor: t.sheet }]}>
+          <Txt size={17} weight={800} style={{ flex: 1 }}>{arriveText(option, depart, to?.timeZone ?? zone, zone)}</Txt>
+          <RiskTag level={worstOf(option.segments)?.level ?? null} />
+          <Icon name="up" color={t.mut} />
+        </Pressable>
+      ) : option ? (
         <View style={[s.sheet, { height: sheetH, backgroundColor: t.sheet }]}>
           <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Show less' : 'Show more'} onPress={() => setOpen(!open)} style={s.grab}>
             <Icon name={open ? 'down' : 'up'} color={t.mut} />
@@ -158,8 +194,8 @@ export default function TripScreen() {
               <>
                 <Summary option={option} depart={depart} zone={to?.timeZone ?? zone} startZone={zone} />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Btn label="Start trip" style={{ flex: 1, paddingHorizontal: 8 }} onPress={() => setStarting(true)} />
-                  <Btn quiet label="Change departure" style={{ flex: 1.3, paddingHorizontal: 8 }} onPress={() => setTiming(true)} />
+                  <Btn label="Send to Maps/Waze" style={{ flex: 1.1, paddingHorizontal: 4 }} onPress={() => setStarting(true)} />
+                  <Btn quiet label="Change departure" style={{ flex: 1, paddingHorizontal: 4 }} onPress={() => setTiming(true)} />
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                   {trip.open && !trip.dirty ? <Txt muted numberOfLines={2} style={{ flex: 1 }}>{`Saved as ${trip.open.name}`}</Txt> : trip.open ? (
@@ -259,6 +295,11 @@ export default function TripScreen() {
   );
 }
 const NONE: never[] = [];
+
+function arriveText(option: Option, depart: number, zone: string, startZone: string) {
+  const { arrive } = option.timeline;
+  return `Arrive ${dayNumber(arrive, zone) === dayNumber(depart, startZone) ? '' : `${weekday(arrive, zone)} `}${clock(arrive, zone)}`;
+}
 
 
 function Field({ label: l, value, onPress, empty, action }: { label: string; value: string; onPress: () => void; empty?: boolean; action?: string }) {
@@ -421,6 +462,9 @@ const s = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 6 },
   status: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 12, padding: 12, elevation: 3 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, elevation: 12, boxShadow: '0 -4px 20px #0002' },
+  small: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 16, paddingVertical: 10 },
+  bar: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  corner: { position: 'absolute', right: 12 },
   grab: { height: 48, alignItems: 'center', justifyContent: 'center' },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 60 },
   seg: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, minHeight: 60 },

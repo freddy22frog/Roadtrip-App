@@ -24,11 +24,23 @@ export function TripMap(p: TripMapProps) {
   const { look } = p;
   // Compared as text, so a redraw or new forecast for the same route leaves the map where you moved it
   const area = useMemo(() => (route ? boundsOf(from === 0 && to === route.miles ? p.routes.flatMap((r) => r.coords) : slice(route, from, to)).join() : ''), [route, p.routes, from, to]);
+  // The route is only framed again if you haven't moved the map since, so resizing keeps your place
+  const fitted = useRef('');
+  const moved = useRef(false);
+  const held = useRef(false);
+  useEffect(() => { held.current = !!p.hold; }, [p.hold]);
+  const { view = '' } = p;
   useEffect(() => {
-    if (!ready || !area || look) return;
+    if (!ready) return;
+    const key = `${view}|${area}`;
+    const same = fitted.current === key;
+    fitted.current = key;
+    if (look) moved.current = false;
+    if (!area || look || (same && (moved.current || held.current))) return;
+    moved.current = false;
     const bounds = area.split(',').map(Number) as [number, number, number, number];
-    camera.current?.fitBounds(bounds, { duration: 500, easing: 'ease', padding: { top: top + 36, bottom: bottom + 36, left: 48, right: 48 } });
-  }, [ready, area, top, bottom, look]);
+    camera.current?.fitBounds(bounds, { duration: 500, easing: 'ease', padding: { top: top + 36, bottom: bottom + 36, left: 56, right: 56 } });
+  }, [ready, area, view, top, bottom, look]);
   useEffect(() => {
     if (ready && !route) camera.current?.fitBounds(USA, { duration: 0, padding: { top, bottom, left: 12, right: 12 } });
   }, [ready, route, top, bottom]);
@@ -64,6 +76,8 @@ export function TripMap(p: TripMapProps) {
       attribution
       attributionPosition={{ bottom: bottom + 6, right: 8 }}
       onDidFinishLoadingMap={() => setReady(true)}
+      onPress={p.onPressMap}
+      onRegionDidChange={(e) => { if (e.nativeEvent.userInteraction) moved.current = true; }}
       onDidFailLoadingMap={p.onMapError}
     >
       <Camera ref={camera} initialViewState={{ bounds: USA, padding: { top, bottom, left: 0, right: 0 } }} />

@@ -1,6 +1,6 @@
-import { useIsFocused, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Filters } from '../../components/explore/Filters';
 import { Flash, miles, NavSheet, PlaceRow, useLinks } from '../../components/explore/parts';
@@ -60,6 +60,10 @@ export default function Explore() {
   /** Counts dots tapped on the map. 0 when the place was picked from the list. */
   const [tapped, setTapped] = useState(0);
   const list = useRef<FlatList<Row>>(null);
+  /** The map has the list's space. The list keeps its size out of sight, so it comes back where you left it. */
+  const [full, setFull] = useState(false);
+  const [listH, setListH] = useState(0);
+  const [cardH, setCardH] = useState(0);
   const [opened, setOpened] = useState<string[]>([]);
   const [left, setLeft] = useState<number | null>(null);
   const [sheet, setSheet] = useState<'potty' | 'filters' | 'towns' | null>(null);
@@ -108,7 +112,15 @@ export default function Explore() {
   const marks = useMemo(() => (tab === 'stay' ? hotels.map((h) => markOf(h.place.id, h.place, picked)) : visible.map((x) => markOf(x.key, x.place, picked))), [tab, hotels, visible, picked]);
   const look = tab === 'stay' ? hotels.find((h) => h.place.id === picked)?.place.at ?? town?.at ?? null : visible.find((x) => x.key === picked)?.place.at ?? null;
   const stopPoints = useMemo(() => stops.map((x): LngLat => [x.place.lng, x.place.lat]), [stops]);
-  const padding = useMemo(() => ({ top: inset.top, bottom: 0 }), [inset.top]);
+  const padding = useMemo(() => ({ top: inset.top, bottom: full && tapped && picked ? cardH : 0 }), [inset.top, full, tapped, picked, cardH]);
+  useFocusEffect(useCallback(() => {
+    if (!full) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tapped) { setPicked(null); setTapped(0); } else setFull(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [full, tapped]));
 
   if (!option || !timeline) {
     const planned = !!plan.from && !!plan.to;
@@ -162,6 +174,7 @@ export default function Explore() {
 
   const count = tab === 'stay' ? hotels.length : visible.length;
   const noun = tab === 'stay' ? ['place to stay', 'places to stay'] : tab === 'rest' ? ['rest stop ahead', 'rest stops ahead'] : ev ? ['fast charger ahead', 'fast chargers ahead'] : ['station ahead', 'stations ahead'];
+  const countText = tab === 'stay' && stay.loading ? 'Looking for hotels' : tab !== 'stay' && !source.ready ? 'Opening saved places' : `${count} ${noun[count === 1 ? 0 : 1]}${tab !== 'stay' && missing.length ? ' so far' : ''}`;
   const end = `Arrive ${days ? `${weekday(timeline.arrive, zone(option.route.miles))} ` : ''}${clock(timeline.arrive, zone(option.route.miles))}`;
   const starsEmpty = tab === 'fuel' && choices.onlyStars && !choices.stars.length;
   const filtered = tab === 'fuel' && !ev && (choices.onlyStars || choices.truckStops || large);
@@ -186,7 +199,7 @@ export default function Explore() {
       ) : null}
       <View style={s.line}>
         <View style={{ flex: 1 }}>
-          <Txt size={17} weight={700}>{tab === 'stay' && stay.loading ? 'Looking for hotels' : tab !== 'stay' && !source.ready ? 'Opening saved places' : `${count} ${noun[count === 1 ? 0 : 1]}${tab !== 'stay' && missing.length ? ' so far' : ''}`}</Txt>
+          <Txt size={17} weight={700}>{countText}</Txt>
           <Txt size={14} muted>{tab === 'stay' ? end : `${where}. ${end}`}</Txt>
         </View>
         {tab === 'stay' ? null : locating && sheet !== 'potty' ? <View accessible accessibilityLabel="Finding your location" style={s.busy}><ActivityIndicator color={t.act} /></View>
@@ -207,10 +220,16 @@ export default function Explore() {
   );
 
   const pickRow = (key: string | null) => { setPicked(key); setTapped(0); };
+  const toTop = () => list.current?.scrollToOffset({ offset: 0, animated: true });
   const pickDot = (key: string) => {
     setPicked(key);
     setTapped(tapped + 1);
-    list.current?.scrollToOffset({ offset: 0, animated: true });
+    if (!full) toTop();
+  };
+  const resize = () => {
+    setFull(!full);
+    // The chosen place's card is at the top of the list
+    if (full && tapped) toTop();
   };
   const cardStyle = (on: boolean) => [s.card, on ? [s.chosen, { borderColor: t.act }] : { borderColor: t.line }];
 
@@ -245,7 +264,7 @@ export default function Explore() {
   const tappedStop = tapped && tab !== 'stay' ? visible.find((x) => x.key === picked) : undefined;
   const top = tappedHotel ?? tappedStop;
   const topCard = top ? (
-    <View style={{ paddingBottom: 14 }}>
+    <View style={full ? undefined : { paddingBottom: 14 }}>
       <Flash key={tapped} name={placeName(top.place)}>
         <View style={[s.line, { justifyContent: 'space-between' }]}>
           <Txt size={14} weight={700} color={t.act}>{`Selected on map${tappedStop?.exit ? `, ${tappedStop.exit}` : ''}`}</Txt>
@@ -271,15 +290,24 @@ export default function Explore() {
   const data: Row[] = tab === 'stay' ? hotels.map((h) => ({ t: 'hotel', key: h.place.id, h })) : rows;
   return (
     <View style={{ flex: 1, backgroundColor: t.sheet }}>
-      <View style={{ height: Math.round(height * 0.24) + inset.top }}>
+      <View style={full ? { flex: 1 } : { height: Math.round(height * 0.24) + inset.top }}>
         <TripMap theme={t} routes={trip.routes.length ? [option.route] : NO_ROUTES} selected={0} segments={option.segments} pieces={timeline.pieces} focus={null} stops={stopPoints} padding={padding}
-          marks={marks} look={look} me={position.how === 'gps' ? pointAt(option.route, position.mi) : null} onPickMark={pickDot} onPickRoute={noop} onPickSegment={noop} onMapError={noop} />
+          marks={marks} look={look} hold={full} view={tab} me={position.how === 'gps' ? pointAt(option.route, position.mi) : null} onPickMark={pickDot} onPickRoute={noop} onPickSegment={noop} onMapError={noop} />
+        {full && tab === 'stay' && town ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Stay near ${town.name}. ${countText}. Change town`} onPress={() => setSheet('towns')} style={({ pressed }) => [s.pill, s.townPill, { top: inset.top + 8, backgroundColor: t.sheet, opacity: pressed ? 0.8 : 1 }]}>
+            <View style={{ flexShrink: 1 }}><Txt size={15} weight={700} numberOfLines={1}>{`Near ${town.name}, ${town.region}`}</Txt><Txt size={14} muted>{countText}</Txt></View>
+            <Txt size={14} weight={600} color={t.act}>Change</Txt>
+          </Pressable>
+        ) : full ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={[s.pill, { top: inset.top + 12, backgroundColor: t.sheet }]}><Txt size={15} weight={600}>{countText}</Txt></View> : null}
+        <View style={[s.corner, { top: inset.top + 8 }]}><IconBtn name={full ? 'shrink' : 'expand'} label={full ? 'Show list' : 'Full map'} onPress={resize} /></View>
+        {full && topCard ? <ScrollView style={s.over} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>{topCard}</ScrollView> : null}
       </View>
       <View accessibilityRole="tablist" style={[s.chips, { padding: 12, paddingHorizontal: 16, paddingBottom: 8 }]}>
         {TABS.map(([k, l, icon]) => <Chip key={k} role="tab" grow={k !== 'rest'} icon={icon} label={l} on={k === tab} onPress={() => { setTab(k); pickRow(null); }} />)}
       </View>
       {done ? <DoneNote done={done} loading={trip.loading} error={trip.error} route={trip.options[trip.index]?.route.name} end={end} noWeather={noWeather} onUndo={() => { trip.setStops(done.before); setDone(null); }} onClose={() => setDone(null)} /> : null}
-      <FlatList ref={list} key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={<>{topCard}{header}</>} initialNumToRender={12} windowSize={9} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
+      <View style={full ? { height: 0, overflow: 'hidden' } : { flex: 1 }} onLayout={(e) => { if (!full) setListH(e.nativeEvent.layout.height); }} importantForAccessibility={full ? 'no-hide-descendants' : 'auto'} aria-hidden={full}>
+      <FlatList ref={list} key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={<>{full ? null : topCard}{header}</>} initialNumToRender={12} windowSize={9} style={full ? { height: listH, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
         ListEmptyComponent={(tab === 'stay' ? stay.loading || stay.error : source.searching || !source.ready || missing.length) ? undefined : (
           <View style={{ gap: 12, paddingVertical: 20 }}>
             <Txt muted style={{ textAlign: 'center' }}>{starsEmpty ? 'No favorite brands yet.' : filtered ? 'No stations match these filters ahead of you.' : tab === 'stay' ? 'No hotels are listed here. Check rates still searches the whole town.' : 'Nothing is listed ahead on this route.'}</Txt>
@@ -287,6 +315,7 @@ export default function Explore() {
           </View>
         )}
         ListFooterComponent={data.length ? <Txt size={13} muted style={{ paddingTop: 14 }}>{`${tab === 'fuel' && !ev && prices.state === 'ok' ? 'Averages come from the US Energy Information Administration. The pump price will differ. ' : ''}Places from OpenStreetMap. Some are missing or out of date.`}</Txt> : undefined} />
+      </View>
       <View style={[s.foot, { borderColor: t.line }]}><Btn icon="potty" label="Potty Break" onPress={openPotty} /></View>
 
       {sheet === 'potty' ? <Potty list={restrooms} position={position} place={here} zone={zone} locating={locating} searching={!!road.searching || !road.ready} missingAhead={ahead ? Math.max(ahead[0], position.mi) : null}
@@ -423,5 +452,9 @@ const s = StyleSheet.create({
   area: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginTop: 10 },
   card: { borderBottomWidth: 1, paddingVertical: 8 },
   chosen: { borderWidth: 2, borderBottomWidth: 2, borderRadius: 14, paddingHorizontal: 10, marginVertical: 6 },
+  corner: { position: 'absolute', right: 12 },
+  pill: { position: 'absolute', left: 12, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, elevation: 3, boxShadow: '0 1px 6px #0003' },
+  townPill: { right: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 5 },
+  over: { position: 'absolute', left: 12, right: 12, bottom: 8, maxHeight: '62%', borderRadius: 14 },
   foot: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1 },
 });

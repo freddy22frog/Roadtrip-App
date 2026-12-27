@@ -17,6 +17,12 @@ export type TripMapProps = {
   onPickRoute: (i: number) => void;
   onPickSegment: (i: number) => void;
   onMapError: () => void;
+  /** Any tap on the map, including on a route or dot */
+  onPressMap?: () => void;
+  /** Keeps the map where it is when the chosen place is closed */
+  hold?: boolean;
+  /** A new value shows the whole route again */
+  view?: string;
   /** Found places. Weather labels are hidden while these show. */
   marks?: Mark[];
   onPickMark?: (key: string) => void;

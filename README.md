@@ -1,6 +1,6 @@
 # Road Trip
 
-Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.4.2.
+Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.4.3.
 
 ## Works now
 - Route between US or Canadian towns, with alternates, on a real map
@@ -10,8 +10,9 @@ Android app that colors a route by the weather forecast at the time you'd reach 
 - Vehicles with fuel use, range, optional cost and earlier wind warnings
 - **Share road trip:** sends one trip as a file, with its route, vehicle and latest forecast. The other phone needs this app. Tapping the file, or **My trips > Open a shared trip**, shows a preview first
 - **Settings > Backup and restore:** a file with all trips and vehicles, saved to a folder or sent to an app. Restoring adds trips and never deletes any
-- **Start trip:** opens the whole trip in Google Maps, or the next stop in Waze. Those apps do the turn-by-turn directions and choose their own roads
-- **Explore tab:** gas by exit, hotels near towns you'd reach, rest areas and the next restrooms, each with your arrival time and the forecast then. Any of them can be added as a stop. Tapping a dot on the map brings that place to the top of the list
+- **Send to Maps/Waze:** opens the whole trip in Google Maps, or the next stop in Waze. Those apps do the turn-by-turn directions and choose their own roads
+- **Explore tab:** gas by exit, hotels near towns you'd reach, rest areas and the next restrooms, each with your arrival time and the forecast then. Any of them can be added as a stop. Tapping a dot on the map shows what it is, with buttons to add it or get directions
+- **More map:** the trip card folds to one line once there's a route, and both tabs have a full map button
 - Average fuel prices by area from the US Energy Information Administration, with a free key. No free service gives each station's own price, so **Live price** opens a map search
 - **Check rates:** opens Airbnb, Vrbo, Google Hotels or the hotel's site with the town, and dates and guests where the site accepts them
 - **Settings:** default vehicle, gas brands and memberships, travelers, day/night display, service keys, backup, risk colors, data sources and connection tests
