@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import osm from './fixtures/overpass-denver-laramie.json';
 import valhalla from './fixtures/valhalla-denver-slc.json';
+import { markOf, markPoints, nearest } from '../src/components/marks';
 import { alongRoute, makeMatcher, searchLine, sections, uncovered } from '../src/domain/corridor';
 import { areaPrice, areasFor } from '../src/domain/fuelAreas';
 import { distanceMi } from '../src/domain/geo';
@@ -14,9 +15,12 @@ import { regionAt, townsAlong } from '../src/domain/towns';
 import type { LngLat, Route } from '../src/domain/types';
 import { parseEia } from '../src/services/fuel';
 import { ServiceError } from '../src/services/http';
+import { placeHere } from '../src/services/location';
+import { addStop } from '../src/domain/trips';
 import { clearServers, roadQuery, search } from '../src/services/overpass';
 import { parseRoutes, type ValhallaResponse } from '../src/services/routing';
 
+vi.mock('expo-location', () => ({}));
 const Z = 'America/Denver';
 const slc = parseRoutes(valhalla as unknown as ValhallaResponse)[0];
 const match = makeMatcher(slc);
@@ -222,4 +226,34 @@ describe('map data server', () => {
     expect(f).toHaveBeenCalledTimes(3);
   });
   it('builds a short query', () => expect(roadQuery('road', searchLine(slc, [0, 75])).length).toBeLessThan(12000));
+});
+
+describe('dots on the map', () => {
+  const loves = fuel(1, [-105, 40], { brand: "Love's" });
+  const wc = readPlace({ type: 'node', id: 2, lat: 40.001, lon: -105, tags: { amenity: 'toilets' } })!;
+  const inn = readPlace({ type: 'node', id: 3, lat: 40.01, lon: -105, tags: { tourism: 'hotel', name: 'Quality Inn' } })!;
+  const marks = [loves, wc, inn].map((p) => markOf(p.id, p, inn.id));
+  it('carry a name and an icon, with the chosen one kept apart', () => {
+    expect(marks.map((m) => [m.name, m.icon, m.on])).toEqual([["Love's", 'fuel', false], ['Public restroom', 'potty', false], ['Quality Inn', 'stay', true]]);
+    expect(markPoints(marks, true).features.map((f) => f.properties!.key)).toEqual([inn.id]);
+    expect(markPoints(marks, false).features).toHaveLength(2);
+  });
+  it('give the one closest to the tap', () => {
+    expect(nearest(markPoints(marks, false).features, [-105, 40.0009])!.properties!.key).toBe(wc.id);
+    expect(nearest([], [-105, 40])).toBeUndefined();
+  });
+});
+
+describe('planning', () => {
+  const p = (name: string, lng: number) => ({ name, region: '', lat: 40, lng, timeZone: Z });
+  it('starts at the exact spot, named after the closest town', () => {
+    expect(placeHere([-104.99, 40.4])).toMatchObject({ name: 'Near Loveland', region: 'Colorado', lat: 40.4, lng: -104.99 });
+    expect(placeHere([2.35, 48.85])).toBeNull();
+  });
+  it('keeps stops in order until both ends are chosen, then places them along the way', () => {
+    const names = (l: { place: { name: string } }[]) => l.map((x) => x.place.name);
+    const two = addStop(null, null, addStop(p('A', -110), null, [], p('C', -100)), p('B', -105));
+    expect(names(two)).toEqual(['C', 'B']);
+    expect(names(addStop(p('A', -110), p('D', -90), [two[0]], p('B', -105)))).toEqual(['B', 'C']);
+  });
 });

@@ -1,6 +1,6 @@
 # Road Trip
 
-Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.4.0.
+Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.4.1.
 
 ## Works now
 - Route between US or Canadian towns, with alternates, on a real map
@@ -11,7 +11,7 @@ Android app that colors a route by the weather forecast at the time you'd reach 
 - **Share road trip:** sends one trip as a file, with its route, vehicle and latest forecast. The other phone needs this app. Tapping the file, or **My trips > Open a shared trip**, shows a preview first
 - **Backup:** a file with all trips and vehicles, saved to a folder or sent to an app. Restoring adds trips and never deletes any
 - **Start trip:** opens the whole trip in Google Maps, or the next stop in Waze. Those apps do the turn-by-turn directions and choose their own roads
-- **Explore tab:** gas by exit, hotels near towns you'd reach, rest areas and the next restrooms, each with your arrival time and the forecast then. Any of them can be added as a stop
+- **Explore tab:** gas by exit, hotels near towns you'd reach, rest areas and the next restrooms, each with your arrival time and the forecast then. Any of them can be added as a stop. Tapping a dot on the map brings that place to the top of the list
 - Average fuel prices by area from the US Energy Information Administration, with a free key. No free service gives each station's own price, so **Live price** opens a map search
 - **Check rates:** opens Airbnb, Vrbo, Google Hotels or the hotel's site with the town, and dates and guests where the site accepts them
 - Services screen: day/night display, and tests for the outside services
@@ -38,7 +38,7 @@ Expo Go won't run this app, because the map is a native module. Keep the folder 
 ## Map places
 Explore reads OpenStreetMap through two free public Overpass servers (`src/services/overpass.ts`). It sends one search at a time for about 75 miles of road, waits as long as a server asks, and keeps results on the phone. A server that runs out of time answers normally with an empty list and a `remark`, which counts as not searched. Missing details are shown as "not listed", never as "no".
 
-Location is asked for only when someone taps **Near me** or **Potty break**. It's used while the app is open and isn't saved.
+Location is asked for only when someone taps **Near me**, **Potty Break** or **Use my location**, and only while the app is open. Use my location keeps the spot as that trip's start, so it's also in a shared trip file. The other two save nothing.
 
 ## Layout
 - `src/domain`: risk, weather, timing and geography, with no app or network code

@@ -58,6 +58,7 @@ const ICONS = {
   open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
   minus: 'M5 12h14',
   plus: 'M12 5v14M5 12h14',
+  locate: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v5M12 17v5M2 12h5M17 12h5',
   check: 'M5 12.500l4.500 4.500L19 7',
 };
 export function Icon({ name, size = 24, color }: { name: keyof typeof ICONS; size?: number; color?: string }) {

@@ -1,15 +1,19 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Images, Layer, Map, type MapRef, Marker } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { boundsOf, slice } from '../domain/geo';
 import type { LngLat } from '../domain/types';
-import { alternates, CLUSTER, markPoints, pickPins, riskLines, type TripMapProps } from './mapData';
+import { alternates, CLUSTER, ICON_ZOOM, LOOK_ZOOM, MAP_FONT, pickPins, riskLines, type TripMapProps } from './mapData';
+import { MARK_ICONS } from './mapIcons';
+import { markPoints, nearest } from './marks';
 import { Pin } from './Pin';
 
 const USA: [number, number, number, number] = [-124, 26, -68, 49];
 
 export function TripMap(p: TripMapProps) {
   const camera = useRef<CameraRef>(null);
+  const map = useRef<MapRef>(null);
+  const dots = useRef<GeoJSONSourceRef>(null);
   const [ready, setReady] = useState(false);
   const route = p.routes[p.selected] as (typeof p.routes)[number] | undefined;
   const seg = p.focus === null ? null : p.segments[p.focus];
@@ -18,27 +22,39 @@ export function TripMap(p: TripMapProps) {
   const { top, bottom } = p.padding;
 
   const { look } = p;
+  // Compared as text, so a redraw or new forecast for the same route leaves the map where you moved it
+  const area = useMemo(() => (route ? boundsOf(from === 0 && to === route.miles ? p.routes.flatMap((r) => r.coords) : slice(route, from, to)).join() : ''), [route, p.routes, from, to]);
   useEffect(() => {
-    if (!ready || !route || look) return;
-    const bounds = boundsOf(from === 0 && to === route.miles ? p.routes.flatMap((r) => r.coords) : slice(route, from, to));
+    if (!ready || !area || look) return;
+    const bounds = area.split(',').map(Number) as [number, number, number, number];
     camera.current?.fitBounds(bounds, { duration: 500, easing: 'ease', padding: { top: top + 36, bottom: bottom + 36, left: 48, right: 48 } });
-  }, [ready, route, p.routes, from, to, top, bottom, look]);
+  }, [ready, area, top, bottom, look]);
   useEffect(() => {
     if (ready && !route) camera.current?.fitBounds(USA, { duration: 0, padding: { top, bottom, left: 12, right: 12 } });
   }, [ready, route, top, bottom]);
 
   useEffect(() => {
-    if (ready && look) camera.current?.flyTo({ center: look, zoom: 12.5, duration: 500, padding: { top, bottom, left: 0, right: 0 } });
+    if (!ready || !look) return;
+    let live = true;
+    // Never zooms back out from where you were looking
+    void (map.current?.getZoom() ?? Promise.resolve(0)).catch(() => 0).then((z) => {
+      if (live) camera.current?.flyTo({ center: look, zoom: Math.max(LOOK_ZOOM, z), duration: 500, padding: { top, bottom, left: 0, right: 0 } });
+    });
+    return () => { live = false; };
   }, [ready, look, top, bottom]);
 
   const others = useMemo(() => alternates(p.routes, p.selected), [p.routes, p.selected]);
   const colored = useMemo(() => (route ? riskLines(route, p.segments, p.theme) : null), [route, p.segments, p.theme]);
   const pins = useMemo(() => (p.marks ? [] : pickPins(p.pieces, from, to)), [p.marks, p.pieces, from, to]);
-  const points = useMemo(() => markPoints(p.marks ?? []), [p.marks]);
+  const points = useMemo(() => markPoints(p.marks ?? [], false), [p.marks]);
+  const chosen = useMemo(() => markPoints(p.marks ?? [], true), [p.marks]);
+  const ink = p.theme.night ? 'light' : 'dark';
+  const paper = p.theme.night ? 'dark' : 'light';
   const round = { lineCap: 'round', lineJoin: 'round' } as const;
 
   return (
     <Map
+      ref={map}
       style={StyleSheet.absoluteFill}
       mapStyle={p.theme.map}
       androidView="texture"
@@ -68,16 +84,30 @@ export function TripMap(p: TripMapProps) {
             <Layer id="risk-line" type="line" style={{ lineJoin: 'round', lineColor: ['get', 'color'], lineWidth: 7 }} />
           </GeoJSONSource>
           {p.marks ? (
-            <GeoJSONSource id="marks" data={points} cluster clusterRadius={CLUSTER.radius} clusterMaxZoom={CLUSTER.maxZoom} onPress={(e) => {
-              const k = e.nativeEvent.features[0]?.properties?.key;
-              if (typeof k === 'string') p.onPickMark?.(k);
-              else {
-                const g = e.nativeEvent.features[0]?.geometry;
-                if (g?.type === 'Point') camera.current?.flyTo({ center: g.coordinates as LngLat, zoom: CLUSTER.maxZoom, duration: 500 });
-              }
-            }}>
-              <Layer id="marks-dot" type="circle" style={{ circleRadius: ['case', ['has', 'point_count'], 9, ['get', 'on'], 11, 7], circleColor: ['case', ['boolean', ['get', 'on'], false], p.theme.act, p.theme.sheet], circleStrokeWidth: 2.500, circleStrokeColor: ['case', ['boolean', ['get', 'on'], false], p.theme.halo, p.theme.ink] }} />
-            </GeoJSONSource>
+            <>
+              <Images images={MARK_ICONS} />
+              <GeoJSONSource ref={dots} id="marks" data={points} cluster clusterRadius={CLUSTER.radius} clusterMaxZoom={CLUSTER.maxZoom} hitbox={TAP} onPress={(e) => {
+                const f = nearest(e.nativeEvent.features, e.nativeEvent.lngLat);
+                const { key, cluster_id: id } = f?.properties ?? {};
+                if (typeof key === 'string') p.onPickMark?.(key);
+                else if (typeof id === 'number' && f?.geometry.type === 'Point') {
+                  const center = f.geometry.coordinates as LngLat;
+                  void (dots.current?.getClusterExpansionZoom(id) ?? Promise.resolve(CLUSTER.maxZoom + 1)).catch(() => CLUSTER.maxZoom + 1)
+                    .then((zoom) => camera.current?.flyTo({ center, zoom: zoom + 0.2, duration: 500 }));
+                }
+              }}>
+                <Layer id="marks-dot" type="circle" style={{ circleRadius: ['step', ['zoom'], ['case', ['has', 'point_count'], 12, 7], ICON_ZOOM, 12], circleColor: p.theme.sheet, circleStrokeWidth: 2.500, circleStrokeColor: p.theme.ink }} />
+                <Layer id="marks-count" type="symbol" filter={['has', 'point_count']} style={{ textField: ['get', 'point_count_abbreviated'], textFont: MAP_FONT, textSize: 13, textColor: p.theme.ink, textAllowOverlap: true, textIgnorePlacement: true }} />
+                <Layer id="marks-icon" type="symbol" minzoom={ICON_ZOOM} filter={['!', ['has', 'point_count']]} style={{ iconImage: ['concat', ['get', 'icon'], `-${ink}`], iconAllowOverlap: true, iconIgnorePlacement: true }} />
+              </GeoJSONSource>
+              <GeoJSONSource id="chosen" data={chosen} hitbox={TAP} onPress={(e) => {
+                const key = e.nativeEvent.features[0]?.properties?.key;
+                if (typeof key === 'string') p.onPickMark?.(key);
+              }}>
+                <Layer id="chosen-dot" type="circle" style={{ circleRadius: 16, circleColor: p.theme.act, circleStrokeWidth: 3, circleStrokeColor: p.theme.halo }} />
+                <Layer id="chosen-name" type="symbol" style={{ iconImage: ['concat', ['get', 'icon'], `-${paper}`], iconAllowOverlap: true, iconIgnorePlacement: true, textField: ['get', 'name'], textFont: MAP_FONT, textSize: 16, textAnchor: 'left', textJustify: 'left', textOffset: [1.4, 0], textMaxWidth: 8, textColor: p.theme.ink, textHaloColor: p.theme.sheet, textHaloWidth: 2.500, textAllowOverlap: true, textIgnorePlacement: true }} />
+              </GeoJSONSource>
+            </>
           ) : null}
           {p.me ? <Marker id="me" lngLat={p.me} anchor="center"><View accessibilityLabel="You are here" style={[s.dot, { backgroundColor: p.theme.act, borderColor: p.theme.halo, width: 24, height: 24, borderRadius: 12 }]} /></Marker> : null}
           {[route.coords[0], route.coords[route.coords.length - 1]].map((at: LngLat, i) => (
@@ -100,4 +130,6 @@ export function TripMap(p: TripMapProps) {
     </Map>
   );
 }
+/** Reach around a fingertip, in screen points */
+const TAP = { top: 26, right: 26, bottom: 26, left: 26 };
 const s = StyleSheet.create({ dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 3 }, stop: { width: 17, height: 17, borderRadius: 9, borderWidth: 4 } });

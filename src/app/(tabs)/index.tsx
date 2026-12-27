@@ -14,7 +14,7 @@ import { townNear } from '../../domain/towns';
 import type { Place, Segment } from '../../domain/types';
 import { explain, fetchJson, ServiceError } from '../../services/http';
 import { useTheme } from '../../theme';
-import { suggestStops, newId } from '../../domain/trips';
+import { addStop, suggestStops, newId } from '../../domain/trips';
 import { fileName } from '../../domain/share';
 import type { SavedTrip } from '../../domain/trips';
 import { fuelFor } from '../../domain/vehicle';
@@ -39,7 +39,7 @@ export default function TripScreen() {
   const router = useRouter();
   const { height } = useWindowDimensions();
   const trip = useTrip();
-  const [picking, setPicking] = useState<'from' | 'to' | null>(null);
+  const [picking, setPicking] = useState<'from' | 'to' | 'stop' | null>(null);
   const [timing, setTiming] = useState(false);
   const [starting, setStarting] = useState(false);
   const [open, setOpen] = useState(false);
@@ -106,7 +106,7 @@ export default function TripScreen() {
   };
 
   const change = (f: () => void) => { setFocus(null); f(); };
-  const leaveText = `${weekday(depart, zone)}, ${monthDay(depart, zone)} at ${clock(depart, zone)}`;
+  const leaveText = `${weekday(depart, zone)}, ${monthDay(depart, zone)}, ${clock(depart, zone)}`;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.raise }}>
@@ -121,9 +121,11 @@ export default function TripScreen() {
           <View style={{ flex: 1 }}>
             <Field label="From" value={from ? label(from) : 'Choose start'} onPress={() => setPicking('from')} empty={!from} />
             <View style={{ height: 1, backgroundColor: t.line }} />
+            <Field label="Stops" value={stops.length ? stops.map((x) => x.place.name).join(', ') : 'Add a stop'} onPress={() => (stops.length ? router.push('/stops') : setPicking('stop'))} empty={!stops.length} action={stops.length ? 'Edit' : undefined} />
+            <View style={{ height: 1, backgroundColor: t.line }} />
             <Field label="To" value={to ? label(to) : 'Choose destination'} onPress={() => setPicking('to')} empty={!to} />
             <View style={{ height: 1, backgroundColor: t.line }} />
-            <Field label="Leave" value={leaveText} onPress={() => setTiming(true)} change />
+            <Field label="Leave" value={leaveText} onPress={() => setTiming(true)} action="Change" />
           </View>
           <View style={{ gap: 8 }}>
             <IconBtn name="gear" label="Services and display" onPress={() => router.push('/services')} />
@@ -224,8 +226,12 @@ export default function TripScreen() {
       ) : null}
 
       {picking ? (
-        <PlacePicker title={picking === 'from' ? 'Start' : 'Destination'} onClose={() => setPicking(null)}
+        <PlacePicker title={picking === 'from' ? 'Start' : picking === 'to' ? 'Destination' : 'Add a stop'} here={picking === 'from'} onClose={() => setPicking(null)}
           onPick={(p) => {
+            if (picking === 'stop') {
+              change(() => trip.setStops(addStop(from, to, stops, p)));
+              return setPicking(null);
+            }
             const first = picking === 'from' && !to;
             change(() => trip.setPlaces(picking === 'from' ? p : from, picking === 'to' ? p : to));
             setPicking(first ? 'to' : null);
@@ -257,13 +263,13 @@ export default function TripScreen() {
 const NONE: never[] = [];
 
 
-function Field({ label: l, value, onPress, empty, change }: { label: string; value: string; onPress: () => void; empty?: boolean; change?: boolean }) {
+function Field({ label: l, value, onPress, empty, action }: { label: string; value: string; onPress: () => void; empty?: boolean; action?: string }) {
   const t = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${l}: ${value}`} onPress={onPress} style={({ pressed }) => [s.field, { opacity: pressed ? 0.6 : 1 }]}>
       <Txt size={14} muted style={{ width: 46 }}>{l}</Txt>
       <Txt weight={700} color={empty ? t.act : t.ink} numberOfLines={1} style={{ flex: 1 }}>{value}</Txt>
-      {change ? <Txt size={14} weight={600} color={t.act}>Change</Txt> : null}
+      {action ? <Txt size={14} weight={600} color={t.act}>{action}</Txt> : null}
     </Pressable>
   );
 }

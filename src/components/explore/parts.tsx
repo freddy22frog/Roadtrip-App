@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { googleDirections, wazeDirections } from '../../domain/links';
 import { clock, weekday } from '../../domain/time';
 import type { LngLat, Piece } from '../../domain/types';
@@ -18,14 +18,35 @@ export function useLinks() {
   return { go, notice: failed ? <Notice level={2}>That link couldn&apos;t open. Check that this phone has a web browser.</Notice> : null };
 }
 
-export function PlaceRow({ icon, title, sub, note, piece, eta, zone, days, on, star, expanded, onPress }: {
-  icon: IconName; title: string; sub: string; note?: string | null; piece: Piece | null; eta: number | null; zone: string; days: boolean; on?: boolean; star?: boolean; expanded?: boolean; onPress?: () => void;
+/** Blinks its background twice when it appears, unless the phone is set to reduce motion */
+export function Flash({ name, children }: { name: string; children: ReactNode }) {
+  const t = useTheme();
+  const [glow] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.announceForAccessibility(`${name} selected`);
+    const to = (toValue: number) => Animated.timing(glow, { toValue, duration: 260, easing: Easing.inOut(Easing.ease), useNativeDriver: true });
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((still) => {
+      if (live && !still) Animated.sequence([to(0.45), to(0), to(0.45), to(0)]).start();
+    });
+    return () => { live = false; glow.stopAnimation(); };
+  }, [glow, name]);
+  return (
+    <View style={[s.flash, { backgroundColor: t.sheet, borderColor: t.act }]}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.act, opacity: glow }]} />
+      {children}
+    </View>
+  );
+}
+
+export function PlaceRow({ icon, title, sub, note, piece, eta, zone, days, on, star, expanded, selected, onPress }: {
+  icon: IconName; title: string; sub: string; note?: string | null; piece: Piece | null; eta: number | null; zone: string; days: boolean; on?: boolean; star?: boolean; expanded?: boolean; selected?: boolean; onPress?: () => void;
 }) {
   const t = useTheme();
   const temp = piece?.conditions.temp ?? null;
   const when = eta === null ? '' : `${days ? `${weekday(eta, zone)} ` : ''}${clock(eta, zone)}, `;
   return (
-    <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityState={{ expanded }} onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityState={{ expanded, selected }} onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}>
       <View style={[s.icon, { backgroundColor: on ? t.act : t.sheet, borderColor: on ? t.act : t.line }]}><Icon name={icon} size={22} color={on ? t.onAct : t.ink} /></View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -82,5 +103,6 @@ export function Stepper({ label, value, onLess, onMore, less, more, lowest }: { 
 }
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 56 },
+  flash: { borderWidth: 2.5, borderRadius: 14, padding: 12, overflow: 'hidden' },
   icon: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

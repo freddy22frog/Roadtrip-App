@@ -176,7 +176,7 @@ export function mergePlaces(list: FoundPlace[]): FoundPlace[] {
   return out;
 }
 
-const GENERIC: Record<PlaceKind, string> = { fuel: 'Gas station', charge: 'Fast charger', rest: 'Rest area', toilet: 'Public restroom', stay: 'Hotel', exit: 'Exit' };
+const GENERIC: Record<PlaceKind, string> = { fuel: 'Gas station', charge: 'Fast charger', rest: 'Rest Area', toilet: 'Public restroom', stay: 'Hotel', exit: 'Exit' };
 export const placeName = (p: FoundPlace) => p.name || p.brand || GENERIC[p.kind];
 
 /** Reads a server answer. Throws nothing: odd rows are skipped. */

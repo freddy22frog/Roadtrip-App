@@ -57,7 +57,7 @@ export default function Services() {
           <Source name="Weather and city search: Open-Meteo (CC BY 4.0)" url="https://open-meteo.com" />
           <Source name="Official alerts: US National Weather Service" url="https://www.weather.gov" />
           <Source name="Town names: GeoNames (CC BY 4.0)" url="https://www.geonames.org" />
-          <Txt size={14} muted>The places and times you search are sent to these services. The app has no account. Your location is used only when you tap Potty break or Near me, and is never saved. Checking how long a stop adds sends that stop to the route service, not where you are.</Txt>
+          <Txt size={14} muted>The places and times you search are sent to these services. The app has no account. Your location is used only when you tap Potty Break, Near me or Use my location. Only Use my location keeps it, as the start of that trip, which is sent to the services above and included if you share the trip. Checking how long a stop adds sends that stop to the route service, not where you are.</Txt>
         </Section>
       </ScrollView>
     </KeyboardAvoidingView>

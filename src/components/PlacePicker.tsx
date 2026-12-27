@@ -1,20 +1,36 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Place } from '../domain/types';
 import { explain } from '../services/http';
+import { placeHere, WHERE_PROBLEM, whereAmI } from '../services/location';
 import { searchPlaces } from '../services/places';
 import { useTheme } from '../theme';
-import { IconBtn, Notice, Txt } from './ui';
+import { Btn, IconBtn, Notice, Txt } from './ui';
 
 type Answer = { q: string; places: Place[]; error: string | null };
 
-export function PlacePicker({ title, onPick, onClose }: { title: string; onPick: (p: Place) => void; onClose: () => void }) {
+export function PlacePicker({ title, here, onPick, onClose }: { title: string; here?: boolean; onPick: (p: Place) => void; onClose: () => void }) {
   const t = useTheme();
   const inset = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const q = text.trim();
+  // A slow answer must not change the trip after this closes
+  const shown = useRef(true);
+  useEffect(() => { shown.current = true; return () => { shown.current = false; }; }, []);
+  const locate = async () => {
+    setLocating(true);
+    setProblem(null);
+    const w = await whereAmI();
+    if (!shown.current) return;
+    setLocating(false);
+    const place = 'at' in w ? placeHere(w.at) : null;
+    if (place) onPick(place);
+    else setProblem('problem' in w ? WHERE_PROBLEM[w.problem] : "You're outside the US and Canada, so routes can't start here.");
+  };
 
   useEffect(() => {
     if (q.length < 2) return;
@@ -44,6 +60,12 @@ export function PlacePicker({ title, onPick, onClose }: { title: string; onPick:
           accessibilityLabel="City or town" placeholder="City or town, like Moab, UT" placeholderTextColor={t.mut}
           style={[s.input, { color: t.ink, borderColor: t.line, backgroundColor: t.raise }]}
         />
+        {here ? (
+          <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>
+            <Btn quiet busy={locating} icon="locate" label={locating ? 'Finding your location' : 'Use my location'} onPress={() => void locate()} />
+            {problem ? <Notice level={2}>{problem}</Notice> : <Txt size={14} muted>This spot is saved as the trip&apos;s start, and is included if you share the trip.</Txt>}
+          </View>
+        ) : null}
         <FlatList
           data={active && answer ? answer.places : []}
           keyExtractor={(p) => `${p.lat},${p.lng}`}

@@ -1,14 +1,15 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Filters } from '../../components/explore/Filters';
-import { miles, NavSheet, PlaceRow, useLinks } from '../../components/explore/parts';
+import { Flash, miles, NavSheet, PlaceRow, useLinks } from '../../components/explore/parts';
 import { Potty } from '../../components/explore/Potty';
 import { Rates } from '../../components/explore/Rates';
 import { Sheet } from '../../components/Sheet';
+import { markOf, placeIcon } from '../../components/marks';
 import { TripMap } from '../../components/TripMap';
-import { Btn, Chip, Icon, Notice, Txt } from '../../components/ui';
+import { Btn, Chip, Icon, IconBtn, Notice, Txt } from '../../components/ui';
 import type { Along } from '../../domain/corridor';
 import { areaPrice, gradeFor, GRADES } from '../../domain/fuelAreas';
 import { pointAt } from '../../domain/geo';
@@ -29,7 +30,7 @@ import { explain } from '../../services/http';
 import { useTheme } from '../../theme';
 import { type Option, useTrip } from '../../trip';
 
-const TABS = [['fuel', 'Fuel', 'fuel'], ['stay', 'Stay', 'stay'], ['rest', 'Rest areas', 'rest']] as const;
+const TABS = [['fuel', 'Fuel', 'fuel'], ['stay', 'Stay', 'stay'], ['rest', 'Rest Areas', 'rest']] as const;
 type Tab = (typeof TABS)[number][0];
 const STOP_MIN = { fuel: 10, charge: 30, rest: 15, toilet: 10, stay: 600, exit: 0 } as const;
 const OVERNIGHT_MIN = 300;
@@ -56,6 +57,9 @@ export default function Explore() {
   const [choices, choose] = useChoices();
   const [tab, setTab] = useState<Tab>('fuel');
   const [picked, setPicked] = useState<string | null>(null);
+  /** Counts dots tapped on the map. 0 when the place was picked from the list. */
+  const [tapped, setTapped] = useState(0);
+  const list = useRef<FlatList<Row>>(null);
   const [opened, setOpened] = useState<string[]>([]);
   const [left, setLeft] = useState<number | null>(null);
   const [sheet, setSheet] = useState<'potty' | 'filters' | 'towns' | null>(null);
@@ -101,7 +105,7 @@ export default function Explore() {
 
   const hotels = useMemo(() => stay.hotels.filter((h) => !family || (family === 'Independent' ? !h.place.brand : h.place.brand === family)), [stay.hotels, family]);
   const families = useMemo(() => [...new Set(stay.hotels.map((h) => h.place.brand ?? 'Independent'))].sort((a, b) => Number(a === 'Independent') - Number(b === 'Independent') || a.localeCompare(b)), [stay.hotels]);
-  const marks = useMemo(() => (tab === 'stay' ? hotels.map((h) => ({ key: h.place.id, at: h.place.at, on: h.place.id === picked })) : visible.map((x) => ({ key: x.key, at: x.place.at, on: x.key === picked }))), [tab, hotels, visible, picked]);
+  const marks = useMemo(() => (tab === 'stay' ? hotels.map((h) => markOf(h.place.id, h.place, picked)) : visible.map((x) => markOf(x.key, x.place, picked))), [tab, hotels, visible, picked]);
   const look = tab === 'stay' ? hotels.find((h) => h.place.id === picked)?.place.at ?? town?.at ?? null : visible.find((x) => x.key === picked)?.place.at ?? null;
   const stopPoints = useMemo(() => stops.map((x): LngLat => [x.place.lng, x.place.lat]), [stops]);
   const padding = useMemo(() => ({ top: inset.top, bottom: 0 }), [inset.top]);
@@ -111,7 +115,7 @@ export default function Explore() {
     return (
       <View style={[s.empty, { backgroundColor: t.sheet, paddingTop: inset.top + 24 }]}>
         <Txt size={26} weight={800} accessibilityRole="header">Explore</Txt>
-        {trip.loading ? <View style={s.line}><ActivityIndicator color={t.act} /><Txt weight={600}>Finding your route</Txt></View> : (
+        {trip.loading || !trip.ready ? <View style={s.line}><ActivityIndicator color={t.act} /><Txt weight={600}>{trip.ready ? 'Finding your route' : 'Opening your trip'}</Txt></View> : (
           <>
             <Txt muted>{planned ? 'Your route hasn\'t loaded, so there\'s nothing to search along yet.' : 'Plan a route first. Then find gas, places to stay and restrooms along it, with the weather when you\'d arrive.'}</Txt>
             {trip.error ? <Notice level={2}>{explain(trip.error)}</Notice> : null}
@@ -125,6 +129,7 @@ export default function Explore() {
   }
 
   const zone = (mi: number) => pieceAt(timeline, mi).timeZone;
+  const noWeather = !!option.weatherError && !option.forecasts.some(Boolean);
   const days = dayNumber(timeline.arrive, zone(option.route.miles)) !== dayNumber(timeline.depart, zone(0));
   const range = fuelFor(vehicle, 0).range;
   const fillUps = option.route.stopMi.filter((_, i) => stops[i] && source.all.some((x) => (x.place.kind === 'fuel' || x.place.kind === 'charge') && samePoint(stops[i].place, x.place.at)));
@@ -163,7 +168,7 @@ export default function Explore() {
 
   const header = (
     <View style={{ gap: 10, paddingBottom: 4 }}>
-      {option.weatherError && !trip.loading && !done ? <Notice level={2}><Txt size={15}>{`The forecast didn't load, so times leave out any weather delay. ${explain(option.weatherError)}`}</Txt><Btn quiet label="Get forecast again" onPress={trip.retry} /></Notice> : null}
+      {option.weatherError && !trip.loading && !done ? <Notice level={2}><Txt size={15}>{`${noWeather ? "The forecast didn't load, so times leave out any weather delay." : 'Times use an older saved forecast.'} ${explain(option.weatherError)}`}</Txt><Btn quiet label="Get forecast again" onPress={trip.retry} /></Notice> : null}
       {tab === 'fuel' && !ev ? (
         <>
           <View style={s.chips}>{GRADES.map((g) => <Chip key={g.id} grow label={g.name} on={g.id === grade} onPress={() => choose({ grade: g.id })} />)}</View>
@@ -216,37 +221,66 @@ export default function Explore() {
     </View>
   );
 
-  const render = ({ item: r }: { item: Row }) => {
-    if (r.t === 'area') return <View style={[s.area, { backgroundColor: t.raise }]}><Txt size={15} style={{ flex: 1 }}>{r.text}</Txt>{r.price ? <Txt weight={700}>{r.price}</Txt> : null}</View>;
-    if (r.t === 'head') return <Txt size={15} weight={700} accessibilityRole="header" style={{ paddingTop: 14 }}>{r.text}</Txt>;
-    if (r.t === 'more') return <Btn quiet label={`Show ${r.n} more here`} style={{ marginVertical: 8 }} onPress={() => setOpened([...opened, r.group])} />;
-    if (r.t === 'gap') return <View style={{ marginVertical: 8 }}><Notice level={null}>{`Mile ${Math.round(r.from)} to ${Math.round(r.to)} hasn't been searched yet`}</Notice></View>;
-    if (r.t === 'hotel') {
-      const { h } = r;
-      const on = isStop(h.place.at);
-      return (
-        <View style={[s.card, { borderColor: t.line }]}>
-          <PlaceRow icon="stay" title={placeName(h.place)} sub={[h.place.brand && !placeName(h.place).includes(h.place.brand) ? h.place.brand : null, miles(h.off)].filter(Boolean).join(', ')} piece={null} eta={null} zone="" days={false} on={on} onPress={() => setPicked(h.place.id)} />
-          <View style={s.chips}>
-            <Btn quiet label="Check rates" style={{ flex: 1 }} onPress={() => setRates({ hotel: h.place })} />
-            <Btn quiet label={on ? 'Remove stay' : 'Stay here'} style={{ flex: 1 }} onPress={() => stayHere(h)} />
-          </View>
+  const pickRow = (key: string | null) => { setPicked(key); setTapped(0); };
+  const pickDot = (key: string) => {
+    setPicked(key);
+    setTapped(tapped + 1);
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  };
+  const cardStyle = (on: boolean) => [s.card, on ? [s.chosen, { borderColor: t.act }] : { borderColor: t.line }];
+
+  /** One hotel, in the list or in the card at the top */
+  const hotelCard = (h: Hotel) => {
+    const on = isStop(h.place.at);
+    return (
+      <>
+        <PlaceRow icon="stay" title={placeName(h.place)} sub={[h.place.brand && !placeName(h.place).includes(h.place.brand) ? h.place.brand : null, miles(h.off)].filter(Boolean).join(', ')} piece={null} eta={null} zone="" days={false} on={on} selected={h.place.id === picked} onPress={() => pickRow(h.place.id)} />
+        <View style={s.chips}>
+          <Btn quiet label="Check rates" style={{ flex: 1 }} onPress={() => setRates({ hotel: h.place })} />
+          <Btn quiet label={on ? 'Remove stay' : 'Stay here'} style={{ flex: 1 }} onPress={() => stayHere(h)} />
         </View>
-      );
-    }
-    const { x } = r;
-    const open = x.key === picked;
+      </>
+    );
+  };
+  /** One station or rest stop. `open` adds its details and buttons. */
+  const stopCard = (x: Along, open: boolean, onPress: () => void) => {
     const p = x.place;
     const eta = timeAt(timeline, x.mi);
     const z = zone(x.mi);
     const far = tab === 'fuel' && left !== null && pastRange(x.mi, position.mi, left, range, fillUps);
     return (
-      <View style={[s.card, { borderColor: t.line }]}>
-        <PlaceRow icon={p.kind === 'toilet' ? 'potty' : p.kind === 'rest' ? 'rest' : 'fuel'} title={placeName(p)} sub={miles(x.off)} note={far ? `Past your range on this ${ev ? 'charge' : 'tank'}` : null}
-          piece={pieceAt(timeline, x.mi)} eta={eta} zone={z} days={days} on={isStop(p.at)} star={!!p.brand && choices.stars.includes(p.brand)} expanded={open} onPress={() => setPicked(open ? null : x.key)} />
+      <>
+        <PlaceRow icon={placeIcon(p)} title={placeName(p)} sub={miles(x.off)} note={far ? `Past your range on this ${ev ? 'charge' : 'tank'}` : null}
+          piece={pieceAt(timeline, x.mi)} eta={eta} zone={z} days={days} on={isStop(p.at)} star={!!p.brand && choices.stars.includes(p.brand)} expanded={open} selected={x.key === picked} onPress={onPress} />
         {open ? <Details x={x} eta={eta} zone={z} option={option} on={isStop(p.at)} diesel={grade === 'diesel' && !ev} busy={trip.loading} onStop={() => toggleStop(x)} onNav={() => setNav({ name: placeName(p), at: p.at })} go={go} /> : null}
-      </View>
+      </>
     );
+  };
+  const tappedHotel = tapped && tab === 'stay' ? hotels.find((h) => h.place.id === picked) : undefined;
+  const tappedStop = tapped && tab !== 'stay' ? visible.find((x) => x.key === picked) : undefined;
+  const top = tappedHotel ?? tappedStop;
+  const topCard = top ? (
+    <View style={{ paddingBottom: 14 }}>
+      <Flash key={tapped} name={placeName(top.place)}>
+        <View style={[s.line, { justifyContent: 'space-between' }]}>
+          <Txt size={14} weight={700} color={t.act}>{`Selected on map${tappedStop?.exit ? `, ${tappedStop.exit}` : ''}`}</Txt>
+          <IconBtn name="close" label="Close selected place" onPress={() => pickRow(null)} />
+        </View>
+        {tappedHotel ? hotelCard(tappedHotel) : tappedStop ? stopCard(tappedStop, true, () => pickRow(null)) : null}
+      </Flash>
+    </View>
+  ) : null;
+
+  const render = ({ item: r }: { item: Row }) => {
+    if (r.t === 'area') return <View style={[s.area, { backgroundColor: t.raise }]}><Txt size={15} style={{ flex: 1 }}>{r.text}</Txt>{r.price ? <Txt weight={700}>{r.price}</Txt> : null}</View>;
+    if (r.t === 'head') return <Txt size={15} weight={700} accessibilityRole="header" style={{ paddingTop: 14 }}>{r.text}</Txt>;
+    if (r.t === 'more') return <Btn quiet label={`Show ${r.n} more here`} style={{ marginVertical: 8 }} onPress={() => setOpened([...opened, r.group])} />;
+    if (r.t === 'gap') return <View style={{ marginVertical: 8 }}><Notice level={null}>{`Mile ${Math.round(r.from)} to ${Math.round(r.to)} hasn't been searched yet`}</Notice></View>;
+    if (r.t === 'hotel') return <View style={cardStyle(r.h.place.id === picked)}>{hotelCard(r.h)}</View>;
+    const { key } = r.x;
+    const on = key === picked;
+    // Its details are already open in the card at the top
+    return <View style={cardStyle(on)}>{stopCard(r.x, on && !tapped, () => pickRow(on && !tapped ? null : key))}</View>;
   };
 
   const data: Row[] = tab === 'stay' ? hotels.map((h) => ({ t: 'hotel', key: h.place.id, h })) : rows;
@@ -254,13 +288,13 @@ export default function Explore() {
     <View style={{ flex: 1, backgroundColor: t.sheet }}>
       <View style={{ height: Math.round(height * 0.24) + inset.top }}>
         <TripMap theme={t} routes={trip.routes.length ? [option.route] : NO_ROUTES} selected={0} segments={option.segments} pieces={timeline.pieces} focus={null} stops={stopPoints} padding={padding}
-          marks={marks} look={look} me={position.how === 'gps' ? pointAt(option.route, position.mi) : null} onPickMark={(k) => setPicked(k)} onPickRoute={noop} onPickSegment={noop} onMapError={noop} />
+          marks={marks} look={look} me={position.how === 'gps' ? pointAt(option.route, position.mi) : null} onPickMark={pickDot} onPickRoute={noop} onPickSegment={noop} onMapError={noop} />
       </View>
       <View accessibilityRole="tablist" style={[s.chips, { padding: 12, paddingHorizontal: 16, paddingBottom: 8 }]}>
-        {TABS.map(([k, l, icon]) => <Chip key={k} role="tab" grow={k !== 'rest'} icon={icon} label={l} on={k === tab} onPress={() => { setTab(k); setPicked(null); }} />)}
+        {TABS.map(([k, l, icon]) => <Chip key={k} role="tab" grow={k !== 'rest'} icon={icon} label={l} on={k === tab} onPress={() => { setTab(k); pickRow(null); }} />)}
       </View>
-      {done ? <DoneNote done={done} loading={trip.loading} error={trip.error} route={trip.options[trip.index]?.route.name} end={end} noWeather={!!option.weatherError} onUndo={() => { trip.setStops(done.before); setDone(null); }} onClose={() => setDone(null)} /> : null}
-      <FlatList key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={header} initialNumToRender={12} windowSize={9} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
+      {done ? <DoneNote done={done} loading={trip.loading} error={trip.error} route={trip.options[trip.index]?.route.name} end={end} noWeather={noWeather} onUndo={() => { trip.setStops(done.before); setDone(null); }} onClose={() => setDone(null)} /> : null}
+      <FlatList ref={list} key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={<>{topCard}{header}</>} initialNumToRender={12} windowSize={9} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
         ListEmptyComponent={source.searching || !source.ready || stay.loading || (tab !== 'stay' && missing.length) ? undefined : (
           <View style={{ gap: 12, paddingVertical: 20 }}>
             <Txt muted style={{ textAlign: 'center' }}>{starsEmpty ? 'No favorite brands yet.' : filtered ? 'No stations match these filters ahead of you.' : tab === 'stay' ? 'No hotels are listed here. Check rates still searches the whole town.' : 'Nothing is listed ahead on this route.'}</Txt>
@@ -268,7 +302,7 @@ export default function Explore() {
           </View>
         )}
         ListFooterComponent={data.length ? <Txt size={13} muted style={{ paddingTop: 14 }}>{`${tab === 'fuel' && !ev && prices.state === 'ok' ? 'Averages come from the US Energy Information Administration. The pump price will differ. ' : ''}Places from OpenStreetMap. Some are missing or out of date.`}</Txt> : undefined} />
-      <View style={[s.foot, { borderColor: t.line }]}><Btn icon="potty" label="Potty break" onPress={openPotty} /></View>
+      <View style={[s.foot, { borderColor: t.line }]}><Btn icon="potty" label="Potty Break" onPress={openPotty} /></View>
 
       {sheet === 'potty' ? <Potty list={restrooms} position={position} place={here} zone={zone} locating={locating} searching={!!road.searching || !road.ready} missingAhead={ahead ? Math.max(ahead[0], position.mi) : null}
         error={road.error ? explain(road.error) : null} onRetry={road.retry} onLocate={() => void locate()} onClose={() => setSheet(null)} /> : null}
@@ -279,7 +313,7 @@ export default function Explore() {
             {towns.map((x) => {
               const at = timeAt(timeline, Math.max(0, x.mi - 0.2));
               return (
-                <Pressable key={x.id} accessibilityRole="button" accessibilityState={{ selected: x.id === town?.id }} onPress={() => { setTownPick(x.id); setFamily(null); setPicked(null); setSheet(null); }} style={[s.townRow, { borderColor: t.line }]}>
+                <Pressable key={x.id} accessibilityRole="button" accessibilityState={{ selected: x.id === town?.id }} onPress={() => { setTownPick(x.id); setFamily(null); pickRow(null); setSheet(null); }} style={[s.townRow, { borderColor: t.line }]}>
                   <View style={{ flex: 1 }}><Txt size={17} weight={700}>{`${x.name}, ${x.region}`}</Txt><Txt size={14} muted>{`${x.overnight ? 'Your overnight stop. ' : ''}Arrive ${weekday(at, zone(x.mi))} ${clock(at, zone(x.mi))}`}</Txt></View>
                   {x.id === town?.id ? <Icon name="check" color={t.act} /> : null}
                 </Pressable>
@@ -401,5 +435,6 @@ const s = StyleSheet.create({
   townRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, paddingVertical: 11, minHeight: 60 },
   area: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginTop: 10 },
   card: { borderBottomWidth: 1, paddingVertical: 8 },
+  chosen: { borderWidth: 2, borderBottomWidth: 2, borderRadius: 14, paddingHorizontal: 10, marginVertical: 6 },
   foot: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1 },
 });

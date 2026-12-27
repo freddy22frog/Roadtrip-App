@@ -4,7 +4,7 @@ import { PlacePicker } from '../components/PlacePicker';
 import { Screen, useBack } from '../components/Screen';
 import { Btn, IconBtn, Txt } from '../components/ui';
 import { duration } from '../domain/time';
-import { insertStop, move, newId } from '../domain/trips';
+import { addStop, move } from '../domain/trips';
 import type { Stop } from '../domain/types';
 import { useTheme } from '../theme';
 import { useTrip } from '../trip';
@@ -27,7 +27,7 @@ export default function Stops() {
   const change = (id: string, minutes: number) => setStops((l) => l.map((s) => (s.id === id ? { ...s, minutes: Math.max(0, minutes) } : s)));
   return (
     <Screen title="Stops" footer={<Btn label="Done" onPress={back} />}>
-      <Txt muted>{from ? `Start: ${from.name}` : 'Choose a start first'}</Txt>
+      <Txt muted>{from ? `Start: ${from.name}` : 'Start not chosen yet'}</Txt>
       {stops.map((x, i) => (
         <View key={x.id} style={[s.stop, { borderColor: t.line }]}>
           <View style={s.row}>
@@ -56,12 +56,12 @@ export default function Stops() {
           </View>
         </View>
       ))}
-      {from && to ? <Btn quiet label="Add a stop" onPress={() => setAdding(true)} /> : null}
-      <Txt muted>{to ? `Destination: ${to.name}` : 'Choose a destination first'}</Txt>
+      <Btn quiet label="Add a stop" onPress={() => setAdding(true)} />
+      <Txt muted>{to ? `Destination: ${to.name}` : 'Destination not chosen yet'}</Txt>
       {stops.length ? <Txt size={14} muted>Trips with stops show one route. Overnight counts as 10 hours.</Txt> : null}
-      {adding && from && to ? (
+      {adding ? (
         <PlacePicker title="Add a stop" onClose={() => setAdding(false)}
-          onPick={(place) => { setStops((l) => insertStop(from, to, l, { id: newId(), place, minutes: 30 })); setAdding(false); }} />
+          onPick={(place) => { setStops((l) => addStop(from, to, l, place)); setAdding(false); }} />
       ) : null}
     </Screen>
   );

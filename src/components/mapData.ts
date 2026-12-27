@@ -2,6 +2,7 @@ import { slice } from '../domain/geo';
 import type { LngLat, Piece, Route, Segment } from '../domain/types';
 import type { Theme } from '../theme';
 import { riskColor } from '../theme';
+import type { Mark } from './marks';
 
 export type TripMapProps = {
   theme: Theme;
@@ -23,12 +24,11 @@ export type TripMapProps = {
   look?: LngLat | null;
   me?: LngLat | null;
 };
-export type Mark = { key: string; at: LngLat; on: boolean };
-
-export const markPoints = (marks: Mark[]): GeoJSON.FeatureCollection => ({
-  type: 'FeatureCollection',
-  features: marks.map((m) => ({ type: 'Feature', properties: { key: m.key, on: m.on }, geometry: { type: 'Point', coordinates: m.at } })),
-});
+export const MAP_FONT = ['Noto Sans Regular'];
+/** Icons show once dots are far enough apart to read them */
+export const ICON_ZOOM = 9;
+/** How close the map comes to a chosen place */
+export const LOOK_ZOOM = 12.5;
 /** Nearby places join into one dot until you zoom in */
 export const CLUSTER = { radius: 26, maxZoom: 11 };
 

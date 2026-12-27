@@ -100,3 +100,9 @@ export function suggestStops(places: Place[], maxMi = 800): { after: number; pla
   }
   return out;
 }
+
+/** Puts a new stop where it adds the least distance, or last while the start or destination is still open. */
+export const addStop = (from: Place | null, to: Place | null, stops: Stop[], place: Place): Stop[] => {
+  const stop = { id: newId(), place, minutes: 30 };
+  return from && to ? insertStop(from, to, stops, stop) : [...stops, stop];
+};
