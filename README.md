@@ -2,7 +2,7 @@
 
 An Android app that colors your route by the weather you'll meet **at the time you get there**.
 
-[Screenshots](docs/screenshots) · [Latest release](https://github.com/freddy22frog/Roadtrip-App/releases/latest) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md)
+[Screenshots](docs/screenshots) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md)
 
 | ![Route colored by forecast risk](./docs/screenshots/01-route-risk-map.png) | ![Departure day and time picker](./docs/screenshots/02-departure.png) | ![Conditions listed in driving order](./docs/screenshots/03-along-the-way.png) |
 |:---:|:---:|:---:|
@@ -44,6 +44,9 @@ Expo SDK 58, React Native 0.88, Expo Router, TypeScript and MapLibre. No server 
 
 ## Not built yet
 Road conditions and closures (511), offline map background, PDF, Google sign-in and sync, radar, live hotel rates, and iOS. Alerts don't cover Canada. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop.
+
+## Install
+There is no ready-made download yet. To try it, build it yourself.
 
 ## Build on Windows
 1. Install Node 22, JDK 17 and Android Studio (with an Android SDK).
