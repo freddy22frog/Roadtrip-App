@@ -100,7 +100,7 @@ export function TripMap(p: TripMapProps) {
                 <Layer id="marks-count" type="symbol" filter={['has', 'point_count']} style={{ textField: ['get', 'point_count_abbreviated'], textFont: MAP_FONT, textSize: 13, textColor: p.theme.ink, textAllowOverlap: true, textIgnorePlacement: true }} />
                 <Layer id="marks-icon" type="symbol" minzoom={ICON_ZOOM} filter={['!', ['has', 'point_count']]} style={{ iconImage: ['concat', ['get', 'icon'], `-${ink}`], iconAllowOverlap: true, iconIgnorePlacement: true }} />
               </GeoJSONSource>
-              <GeoJSONSource id="chosen" data={chosen} hitbox={TAP} onPress={(e) => {
+              <GeoJSONSource id="chosen" data={chosen} hitbox={EXACT} onPress={(e) => {
                 const key = e.nativeEvent.features[0]?.properties?.key;
                 if (typeof key === 'string') p.onPickMark?.(key);
               }}>
@@ -132,4 +132,6 @@ export function TripMap(p: TripMapProps) {
 }
 /** Reach around a fingertip, in screen points */
 const TAP = { top: 26, right: 26, bottom: 26, left: 26 };
+/** The chosen dot is on top, so a wider reach would cover its neighbors */
+const EXACT = { top: 1, right: 1, bottom: 1, left: 1 };
 const s = StyleSheet.create({ dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 3 }, stop: { width: 17, height: 17, borderRadius: 9, borderWidth: 4 } });
