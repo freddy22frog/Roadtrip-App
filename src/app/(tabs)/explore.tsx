@@ -1,0 +1,405 @@
+import { useIsFocused, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Filters } from '../../components/explore/Filters';
+import { miles, NavSheet, PlaceRow, useLinks } from '../../components/explore/parts';
+import { Potty } from '../../components/explore/Potty';
+import { Rates } from '../../components/explore/Rates';
+import { Sheet } from '../../components/Sheet';
+import { TripMap } from '../../components/TripMap';
+import { Btn, Chip, Icon, Notice, Txt } from '../../components/ui';
+import type { Along } from '../../domain/corridor';
+import { areaPrice, gradeFor, GRADES } from '../../domain/fuelAreas';
+import { pointAt } from '../../domain/geo';
+import { hoursText } from '../../domain/hours';
+import { livePrice } from '../../domain/links';
+import { brandInfo, type FoundPlace, isMemberOnly, placeName } from '../../domain/places';
+import { restroomsAhead } from '../../domain/restrooms';
+import { atHour, clock, dayNumber, dayText, duration, weekday } from '../../domain/time';
+import { pieceAt, timeAt } from '../../domain/timeline';
+import { regionAt, townNear } from '../../domain/towns';
+import type { LngLat, Stop } from '../../domain/types';
+import { fuelFor } from '../../domain/vehicle';
+import {
+  driveSec, type Hotel, pastRange, samePoint, useAreaPrices, useChoices, useHotels, usePosition, useRoadPlaces, useShownOption, useTowns, withStop,
+} from '../../explore';
+import { detourSec } from '../../services/detour';
+import { explain } from '../../services/http';
+import { useTheme } from '../../theme';
+import { type Option, useTrip } from '../../trip';
+
+const TABS = [['fuel', 'Fuel', 'fuel'], ['stay', 'Stay', 'stay'], ['rest', 'Rest areas', 'rest']] as const;
+type Tab = (typeof TABS)[number][0];
+const STOP_MIN = { fuel: 10, charge: 30, rest: 15, toilet: 10, stay: 600, exit: 0 } as const;
+const OVERNIGHT_MIN = 300;
+const PER_GROUP = 3;
+const LEFT = [[0.25, '1/4'], [0.5, '1/2'], [0.75, '3/4'], [1, 'Full']] as const;
+
+type Row =
+  | { t: 'area'; key: string; text: string; price: string | null }
+  | { t: 'head'; key: string; text: string }
+  | { t: 'place'; key: string; x: Along }
+  | { t: 'more'; key: string; group: string; n: number }
+  | { t: 'gap'; key: string; from: number; to: number }
+  | { t: 'hotel'; key: string; h: Hotel };
+/** What the last tap did, so it can be explained and undone */
+type Done = { text: string; before: Stop[]; route: string; leave?: number; zone?: string };
+
+export default function Explore() {
+  const t = useTheme();
+  const inset = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const router = useRouter();
+  const focused = useIsFocused();
+  const trip = useTrip();
+  const [choices, choose] = useChoices();
+  const [tab, setTab] = useState<Tab>('fuel');
+  const [picked, setPicked] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string[]>([]);
+  const [left, setLeft] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<'potty' | 'filters' | 'towns' | null>(null);
+  const [nav, setNav] = useState<{ name: string; at: LngLat } | null>(null);
+  const [rates, setRates] = useState<{ hotel: FoundPlace | null } | null>(null);
+  const [townPick, setTownPick] = useState<string | null>(null);
+  const [family, setFamily] = useState<string | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const { go, notice: linkNotice } = useLinks();
+
+  const option = useShownOption(trip);
+  const { position, timeline, locate, busy: locating, now } = usePosition(option);
+  const { vehicle, plan } = trip;
+  const ev = vehicle.fuel === 'ev';
+  // One search at a time: chargers wait until the road search for restrooms has caught up
+  const settled = focused && !trip.loading && !!option;
+  const road = useRoadPlaces(option, 'road', position.mi, settled);
+  const chargers = useRoadPlaces(option, 'ev', position.mi, settled && ev && tab === 'fuel');
+  const source = ev && tab === 'fuel' ? chargers : road;
+  const { towns, first } = useTowns(trip, option, road.match);
+  const town = towns.find((x) => x.id === townPick) ?? first;
+  const stay = useHotels(town, road.match, settled && tab === 'stay');
+  const prices = useAreaPrices(focused && !ev);
+
+  const large = choices.large ?? vehicle.kind === 'rv';
+  const grade = choices.grade ?? gradeFor(vehicle.fuel);
+  const { stops } = plan;
+  const isStop = (at: LngLat) => stops.some((s) => samePoint(s.place, at));
+
+  const visible = useMemo(() => {
+    if (tab === 'stay') return [];
+    const ahead = source.all.filter((x) => x.mi > position.mi - 0.5);
+    if (tab === 'rest') return ahead.filter((x) => x.place.kind === 'rest' || x.place.kind === 'toilet');
+    if (ev) return ahead.filter((x) => x.place.kind === 'charge');
+    return ahead.filter(({ place: p }) => p.kind === 'fuel' && (!isMemberOnly(p) || choices.members.includes(p.brand!))
+      && (!choices.truckStops || p.truckStop) && (!choices.onlyStars || choices.stars.includes(p.brand ?? '')) && (!large || (p.truckStop && p.trucks !== false) || p.trucks === true)
+      && (grade !== 'diesel' || p.diesel !== false || p.truckStop));
+  }, [tab, source.all, position.mi, ev, choices, large, grade]);
+
+  const missing = useMemo(() => (source.ready ? source.missing.filter(([, b]) => b > position.mi) : []), [source.ready, source.missing, position.mi]);
+  const rows = useMemo(() => (option ? buildRows(visible, missing, option, opened, choices.stars, tab === 'fuel' && !ev && prices.state === 'ok' ? { grade, rows: prices.rows } : null) : []),
+    [visible, missing, option, opened, choices.stars, tab, ev, prices, grade]);
+
+  const hotels = useMemo(() => stay.hotels.filter((h) => !family || (family === 'Independent' ? !h.place.brand : h.place.brand === family)), [stay.hotels, family]);
+  const families = useMemo(() => [...new Set(stay.hotels.map((h) => h.place.brand ?? 'Independent'))].sort((a, b) => Number(a === 'Independent') - Number(b === 'Independent') || a.localeCompare(b)), [stay.hotels]);
+  const marks = useMemo(() => (tab === 'stay' ? hotels.map((h) => ({ key: h.place.id, at: h.place.at, on: h.place.id === picked })) : visible.map((x) => ({ key: x.key, at: x.place.at, on: x.key === picked }))), [tab, hotels, visible, picked]);
+  const look = tab === 'stay' ? hotels.find((h) => h.place.id === picked)?.place.at ?? town?.at ?? null : visible.find((x) => x.key === picked)?.place.at ?? null;
+  const stopPoints = useMemo(() => stops.map((x): LngLat => [x.place.lng, x.place.lat]), [stops]);
+  const padding = useMemo(() => ({ top: inset.top, bottom: 0 }), [inset.top]);
+
+  if (!option || !timeline) {
+    const planned = !!plan.from && !!plan.to;
+    return (
+      <View style={[s.empty, { backgroundColor: t.sheet, paddingTop: inset.top + 24 }]}>
+        <Txt size={26} weight={800} accessibilityRole="header">Explore</Txt>
+        {trip.loading ? <View style={s.line}><ActivityIndicator color={t.act} /><Txt weight={600}>Finding your route</Txt></View> : (
+          <>
+            <Txt muted>{planned ? 'Your route hasn\'t loaded, so there\'s nothing to search along yet.' : 'Plan a route first. Then find gas, places to stay and restrooms along it, with the weather when you\'d arrive.'}</Txt>
+            {trip.error ? <Notice level={2}>{explain(trip.error)}</Notice> : null}
+            <Btn label={planned ? 'Try again' : 'Plan a route'} onPress={() => (planned ? trip.retry() : router.navigate('/'))} />
+          </>
+        )}
+        <Btn quiet icon="potty" label="Find a restroom near me" onPress={() => go('https://www.google.com/maps/search/?api=1&query=public%20restroom%20near%20me')} />
+        {linkNotice}
+      </View>
+    );
+  }
+
+  const zone = (mi: number) => pieceAt(timeline, mi).timeZone;
+  const days = dayNumber(timeline.arrive, zone(option.route.miles)) !== dayNumber(timeline.depart, zone(0));
+  const range = fuelFor(vehicle, 0).range;
+  const fillUps = option.route.stopMi.filter((_, i) => stops[i] && source.all.some((x) => (x.place.kind === 'fuel' || x.place.kind === 'charge') && samePoint(stops[i].place, x.place.at)));
+
+  const change = (list: Stop[], text: string, extra: Partial<Done> = {}) => {
+    setDone({ text, before: stops, route: option.route.name, ...extra });
+    trip.setStops(list);
+  };
+  const toggleStop = (x: { place: FoundPlace; mi: number }) => {
+    const name = placeName(x.place);
+    if (isStop(x.place.at)) change(stops.filter((y) => !samePoint(y.place, x.place.at)), `${name} removed.`);
+    else change(withStop(option, stops, x.place, x.mi, STOP_MIN[x.place.kind]), `${name} added.`);
+  };
+  const night = town ? bedtime(timeAt(timeline, Math.max(0, town.mi - 0.2)), zone(town.mi)) : null;
+  const stayHere = (h: Hotel) => {
+    if (!town || !night) return;
+    if (isStop(h.place.at)) return toggleStop(h);
+    const z = zone(h.mi);
+    const rest = stops.filter((y, i) => !(y.minutes >= OVERNIGHT_MIN && Math.abs((option.route.stopMi[i] ?? 0) - town.mi) < 25));
+    const base = { ...option, route: { ...option.route, stopMi: option.route.stopMi.filter((_, i) => rest.includes(stops[i])) } };
+    const leave = atHour(night.checkIn + 1, 8, z);
+    const minutes = Math.max(300, Math.round((leave - night.arrive) / 60));
+    change(withStop(base, rest, h.place, h.mi, minutes), `Staying at ${placeName(h.place)}.`, { leave: night.arrive + minutes * 60, zone: z });
+  };
+
+  const here = townNear(pointAt(option.route, position.mi), 25) ?? plan.from?.name ?? '';
+  const restrooms = sheet === 'potty' ? restroomsAhead(road.all, { mi: position.mi, miles: option.route.miles, now, drive: (mi) => driveSec(option, position.mi, mi), zone, missing: road.missing }) : [];
+  const ahead = road.missing.find(([, b]) => b > position.mi);
+  const openPotty = () => { setSheet('potty'); if (position.how !== 'gps') void locate(); };
+
+  const count = tab === 'stay' ? hotels.length : visible.length;
+  const noun = tab === 'stay' ? ['place to stay', 'places to stay'] : tab === 'rest' ? ['rest stop ahead', 'rest stops ahead'] : ev ? ['fast charger ahead', 'fast chargers ahead'] : ['station ahead', 'stations ahead'];
+  const end = `Arrive ${days ? `${weekday(timeline.arrive, zone(option.route.miles))} ` : ''}${clock(timeline.arrive, zone(option.route.miles))}`;
+  const starsEmpty = tab === 'fuel' && choices.onlyStars && !choices.stars.length;
+  const filtered = tab === 'fuel' && !ev && (choices.onlyStars || choices.truckStops || large);
+
+  const header = (
+    <View style={{ gap: 10, paddingBottom: 4 }}>
+      {option.weatherError && !trip.loading && !done ? <Notice level={2}><Txt size={15}>{`The forecast didn't load, so times leave out any weather delay. ${explain(option.weatherError)}`}</Txt><Btn quiet label="Get forecast again" onPress={trip.retry} /></Notice> : null}
+      {tab === 'fuel' && !ev ? (
+        <>
+          <View style={s.chips}>{GRADES.map((g) => <Chip key={g.id} grow label={g.name} on={g.id === grade} onPress={() => choose({ grade: g.id })} />)}</View>
+          <View style={[s.chips, { flexWrap: 'wrap' }]}>
+            <Chip label="Truck stops" on={choices.truckStops} onPress={() => choose({ truckStops: !choices.truckStops })} />
+            <Chip label="Favorites" on={choices.onlyStars} onPress={() => choose({ onlyStars: !choices.onlyStars })} />
+            <Chip label={large ? 'Filters: large vehicle' : 'Filters'} on={false} onPress={() => setSheet('filters')} />
+          </View>
+        </>
+      ) : null}
+      {tab === 'fuel' ? (
+        <View style={{ gap: 6 }}>
+          <Txt size={14} muted>{`${ev ? 'Charge' : 'Fuel'} left${left === null ? '. Choose one to mark what\'s past your range' : `: about ${Math.round(left * range)} miles`}`}</Txt>
+          <View style={s.chips}>{LEFT.map(([v, l]) => <Chip key={l} grow label={l} on={left === v} onPress={() => setLeft(left === v ? null : v)} />)}</View>
+        </View>
+      ) : null}
+      {tab === 'stay' && town && night ? (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Stay near ${town.name}. Change town`} onPress={() => setSheet('towns')} style={({ pressed }) => [s.town, { backgroundColor: t.raise, opacity: pressed ? 0.7 : 1 }]}>
+            <View style={{ flex: 1 }}><Txt size={14} muted>Stay near</Txt><Txt size={18} weight={700}>{`${town.name}, ${town.region}`}</Txt>
+              <Txt size={14} muted>{`Arrive ${weekday(night.arrive, zone(town.mi))} ${clock(night.arrive, zone(town.mi))}, ${duration(night.arrive - timeline.depart)} after you leave`}</Txt></View>
+            <Txt weight={600} color={t.act}>Change</Txt>
+          </Pressable>
+          <Btn label={`Check rates in ${town.name}`} onPress={() => setRates({ hotel: null })} />
+          {families.length > 1 ? <FlatList horizontal data={['All', ...families]} keyExtractor={(x) => x} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -16, paddingHorizontal: 16 }}
+            renderItem={({ item }) => <Chip label={item} on={(family ?? 'All') === item} onPress={() => setFamily(item === 'All' ? null : item)} />} /> : null}
+        </>
+      ) : null}
+      <View style={[s.line, { justifyContent: 'space-between' }]}>
+        <Txt size={14} weight={600}>{tab === 'stay' && stay.loading ? 'Looking for hotels' : tab !== 'stay' && !source.ready ? 'Opening saved places' : `${count} ${noun[count === 1 ? 0 : 1]}${tab !== 'stay' && missing.length ? ' so far' : ''}`}</Txt>
+        <Txt size={14} weight={700}>{end}</Txt>
+      </View>
+      {tab !== 'stay' ? (
+        <View style={[s.line, { justifyContent: 'space-between' }]}>
+          <Txt size={14} muted style={{ flex: 1 }}>{position.away !== null ? `You're about ${Math.round(position.away)} miles from this route` : position.how === 'gps' ? `From near ${here}, your location` : position.how === 'estimate' ? `From near ${here}, a guess from your departure time` : `From your start in ${here}`}</Txt>
+          <Btn quiet busy={locating && sheet !== 'potty'} label="Near me" onPress={() => void locate()} />
+        </View>
+      ) : null}
+      {position.problem && !sheet && tab !== 'stay' ? <Notice level={null}>{{ denied: 'Location was not allowed, so your position is a guess.', blocked: 'Location is turned off for this app. You can allow it in Android settings.', off: "This phone's location is turned off.", slow: "Your location couldn't be found. Try again with a clearer view of the sky." }[position.problem]}</Notice> : null}
+      {tab !== 'stay' && source.searching ? <View style={s.line}><ActivityIndicator color={t.act} /><Txt size={14} style={{ flex: 1 }}>{`Searching mile ${Math.round(source.searching[0])} to ${Math.round(source.searching[1])}. The free map server can take a while.`}</Txt></View> : null}
+      {tab !== 'stay' && source.error ? <Notice level={2}><Txt size={15}>{explain(source.error)}</Txt>{source.all.length ? <Txt size={15}>What&apos;s already saved still shows.</Txt> : null}<Btn quiet label="Try again" onPress={source.retry} /></Notice> : null}
+      {tab === 'stay' && stay.error ? <Notice level={2}><Txt size={15}>{explain(stay.error)}</Txt><Txt size={15}>Check rates still works for this town.</Txt><Btn quiet label="Try again" onPress={stay.retry} /></Notice> : null}
+      {tab === 'fuel' && !ev && prices.state === 'nokey' ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/services')} style={({ pressed }) => [s.line, { minHeight: 48, opacity: pressed ? 0.6 : 1 }]}>
+          <Txt size={14} style={{ flex: 1 }}>Average prices for each area need a free EIA key</Txt><Txt size={15} weight={600} color={t.act}>Add key</Txt>
+        </Pressable>
+      ) : null}
+      {tab === 'fuel' && !ev && prices.state === 'error' ? <Txt size={14} muted>Area price averages couldn&apos;t load.</Txt> : null}
+      {linkNotice}
+    </View>
+  );
+
+  const render = ({ item: r }: { item: Row }) => {
+    if (r.t === 'area') return <View style={[s.area, { backgroundColor: t.raise }]}><Txt size={15} style={{ flex: 1 }}>{r.text}</Txt>{r.price ? <Txt weight={700}>{r.price}</Txt> : null}</View>;
+    if (r.t === 'head') return <Txt size={15} weight={700} accessibilityRole="header" style={{ paddingTop: 14 }}>{r.text}</Txt>;
+    if (r.t === 'more') return <Btn quiet label={`Show ${r.n} more here`} style={{ marginVertical: 8 }} onPress={() => setOpened([...opened, r.group])} />;
+    if (r.t === 'gap') return <View style={{ marginVertical: 8 }}><Notice level={null}>{`Mile ${Math.round(r.from)} to ${Math.round(r.to)} hasn't been searched yet`}</Notice></View>;
+    if (r.t === 'hotel') {
+      const { h } = r;
+      const on = isStop(h.place.at);
+      return (
+        <View style={[s.card, { borderColor: t.line }]}>
+          <PlaceRow icon="stay" title={placeName(h.place)} sub={[h.place.brand && !placeName(h.place).includes(h.place.brand) ? h.place.brand : null, miles(h.off)].filter(Boolean).join(', ')} piece={null} eta={null} zone="" days={false} on={on} onPress={() => setPicked(h.place.id)} />
+          <View style={s.chips}>
+            <Btn quiet label="Check rates" style={{ flex: 1 }} onPress={() => setRates({ hotel: h.place })} />
+            <Btn quiet label={on ? 'Remove stay' : 'Stay here'} style={{ flex: 1 }} onPress={() => stayHere(h)} />
+          </View>
+        </View>
+      );
+    }
+    const { x } = r;
+    const open = x.key === picked;
+    const p = x.place;
+    const eta = timeAt(timeline, x.mi);
+    const z = zone(x.mi);
+    const far = tab === 'fuel' && left !== null && pastRange(x.mi, position.mi, left, range, fillUps);
+    return (
+      <View style={[s.card, { borderColor: t.line }]}>
+        <PlaceRow icon={p.kind === 'toilet' ? 'potty' : p.kind === 'rest' ? 'rest' : 'fuel'} title={placeName(p)} sub={miles(x.off)} note={far ? `Past your range on this ${ev ? 'charge' : 'tank'}` : null}
+          piece={pieceAt(timeline, x.mi)} eta={eta} zone={z} days={days} on={isStop(p.at)} star={!!p.brand && choices.stars.includes(p.brand)} expanded={open} onPress={() => setPicked(open ? null : x.key)} />
+        {open ? <Details x={x} eta={eta} zone={z} option={option} on={isStop(p.at)} diesel={grade === 'diesel' && !ev} busy={trip.loading} onStop={() => toggleStop(x)} onNav={() => setNav({ name: placeName(p), at: p.at })} go={go} /> : null}
+      </View>
+    );
+  };
+
+  const data: Row[] = tab === 'stay' ? hotels.map((h) => ({ t: 'hotel', key: h.place.id, h })) : rows;
+  return (
+    <View style={{ flex: 1, backgroundColor: t.sheet }}>
+      <View style={{ height: Math.round(height * 0.24) + inset.top }}>
+        <TripMap theme={t} routes={trip.routes.length ? [option.route] : NO_ROUTES} selected={0} segments={option.segments} pieces={timeline.pieces} focus={null} stops={stopPoints} padding={padding}
+          marks={marks} look={look} me={position.how === 'gps' ? pointAt(option.route, position.mi) : null} onPickMark={(k) => setPicked(k)} onPickRoute={noop} onPickSegment={noop} onMapError={noop} />
+      </View>
+      <View accessibilityRole="tablist" style={[s.chips, { padding: 12, paddingHorizontal: 16, paddingBottom: 8 }]}>
+        {TABS.map(([k, l, icon]) => <Chip key={k} role="tab" grow={k !== 'rest'} icon={icon} label={l} on={k === tab} onPress={() => { setTab(k); setPicked(null); }} />)}
+      </View>
+      {done ? <DoneNote done={done} loading={trip.loading} error={trip.error} route={trip.options[trip.index]?.route.name} end={end} noWeather={!!option.weatherError} onUndo={() => { trip.setStops(done.before); setDone(null); }} onClose={() => setDone(null)} /> : null}
+      <FlatList key={tab} data={data} keyExtractor={(r) => r.key} renderItem={render} ListHeaderComponent={header} initialNumToRender={12} windowSize={9} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
+        ListEmptyComponent={source.searching || !source.ready || stay.loading || (tab !== 'stay' && missing.length) ? undefined : (
+          <View style={{ gap: 12, paddingVertical: 20 }}>
+            <Txt muted style={{ textAlign: 'center' }}>{starsEmpty ? 'No favorite brands yet.' : filtered ? 'No stations match these filters ahead of you.' : tab === 'stay' ? 'No hotels are listed here. Check rates still searches the whole town.' : 'Nothing is listed ahead on this route.'}</Txt>
+            {filtered ? <Btn quiet label={starsEmpty ? 'Choose favorites' : 'Clear filters'} onPress={() => (starsEmpty ? setSheet('filters') : choose({ onlyStars: false, truckStops: false, large: false }))} /> : null}
+          </View>
+        )}
+        ListFooterComponent={data.length ? <Txt size={13} muted style={{ paddingTop: 14 }}>{`${tab === 'fuel' && !ev && prices.state === 'ok' ? 'Averages come from the US Energy Information Administration. The pump price will differ. ' : ''}Places from OpenStreetMap. Some are missing or out of date.`}</Txt> : undefined} />
+      <View style={[s.foot, { borderColor: t.line }]}><Btn icon="potty" label="Potty break" onPress={openPotty} /></View>
+
+      {sheet === 'potty' ? <Potty list={restrooms} position={position} place={here} zone={zone} locating={locating} searching={!!road.searching || !road.ready} missingAhead={ahead ? Math.max(ahead[0], position.mi) : null}
+        error={road.error ? explain(road.error) : null} onRetry={road.retry} onLocate={() => void locate()} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'filters' ? <Filters all={road.all} choices={choices} large={large} onChange={choose} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'towns' ? (
+        <Sheet title="Stay near" onClose={() => setSheet(null)}>
+          <View>
+            {towns.map((x) => {
+              const at = timeAt(timeline, Math.max(0, x.mi - 0.2));
+              return (
+                <Pressable key={x.id} accessibilityRole="button" accessibilityState={{ selected: x.id === town?.id }} onPress={() => { setTownPick(x.id); setFamily(null); setPicked(null); setSheet(null); }} style={[s.townRow, { borderColor: t.line }]}>
+                  <View style={{ flex: 1 }}><Txt size={17} weight={700}>{`${x.name}, ${x.region}`}</Txt><Txt size={14} muted>{`${x.overnight ? 'Your overnight stop. ' : ''}Arrive ${weekday(at, zone(x.mi))} ${clock(at, zone(x.mi))}`}</Txt></View>
+                  {x.id === town?.id ? <Icon name="check" color={t.act} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </Sheet>
+      ) : null}
+      {nav ? <NavSheet {...nav} onClose={() => setNav(null)} /> : null}
+      {rates && town && night ? <Rates town={town} hotel={rates.hotel} night={night.checkIn} arrive={night.arrive} zone={zone(town.mi)} today={dayNumber(now, zone(town.mi))} choices={choices} onChange={choose} onClose={() => setRates(null)} /> : null}
+    </View>
+  );
+}
+const noop = () => {};
+const NO_ROUTES: never[] = [];
+
+/** Arriving after midnight still belongs to the night before, so hotels are searched for the right date. */
+function bedtime(arrive: number, zone: string): { arrive: number; checkIn: number } {
+  const day = dayNumber(arrive, zone);
+  return { arrive, checkIn: arrive < atHour(day, 5, zone) ? day - 1 : day };
+}
+
+/** Lays places out by exit, with area prices and any stretch still to be searched in between. */
+function buildRows(list: Along[], missing: [number, number][], option: Option, opened: string[], stars: string[], prices: { grade: (typeof GRADES)[number]['id']; rows: Parameters<typeof areaPrice>[0] } | null): Row[] {
+  const { route } = option;
+  const memo = new Map<number, { town: string | null; state: string | null }>();
+  const near = (mi: number) => {
+    const k = Math.round(mi / 4);
+    let v = memo.get(k);
+    if (!v) { const at = pointAt(route, Math.min(route.miles, k * 4)); memo.set(k, (v = { town: townNear(at), state: prices ? regionAt(at) : null })); }
+    return v;
+  };
+  const groups: { label: string; mi: number; list: Along[] }[] = [];
+  for (const x of list) {
+    const town = near(x.mi).town;
+    const label = x.exit ?? (town ? `Near ${town}` : `Mile ${Math.round(x.mi)}`);
+    const have = groups.slice(-6).find((g) => g.label === label && x.mi - g.mi < (x.exit ? 3 : 12));
+    if (have) have.list.push(x);
+    else groups.push({ label, mi: x.mi, list: [x] });
+  }
+  const out: Row[] = [];
+  const gaps = [...missing];
+  let area = '';
+  for (const g of groups) {
+    while (gaps.length && gaps[0][0] <= g.mi) { const [a, b] = gaps.shift()!; out.push({ t: 'gap', key: `gap${a}`, from: a, to: b }); }
+    if (prices) {
+      const p = areaPrice(prices.rows, near(g.mi).state, prices.grade);
+      const text = p ? `${p.name} average, week of ${weekText(p.week)}` : 'No average for this area';
+      if (text !== area) out.push({ t: 'area', key: `area${g.mi}`, text, price: p ? `${GRADES.find((x) => x.id === prices.grade)!.name} $${p.price.toFixed(2)}` : null });
+      area = text;
+    }
+    const key = `${g.label}@${Math.round(g.mi)}`;
+    out.push({ t: 'head', key, text: g.label });
+    const star = (x: Along) => Number(stars.includes(x.place.brand ?? ''));
+    const sorted = [...g.list].sort((a, b) => star(b) - star(a) || Number(b.place.truckStop) - Number(a.place.truckStop) || a.off - b.off);
+    const show = opened.includes(key) || sorted.length === PER_GROUP + 1 ? sorted : sorted.slice(0, PER_GROUP);
+    // The best few are picked first, then listed as you'd pass them
+    out.push(...[...show].sort((a, b) => star(b) - star(a) || a.mi - b.mi).map((x): Row => ({ t: 'place', key: x.key, x })));
+    if (show.length < sorted.length) out.push({ t: 'more', key: `more${key}`, group: key, n: sorted.length - show.length });
+  }
+  for (const [a, b] of gaps) out.push({ t: 'gap', key: `gap${a}`, from: a, to: b });
+  return out;
+}
+const weekText = (iso: string) => dayText(Date.parse(`${iso}T00:00:00Z`) / 86400000).replace(/^\w+, /, '');
+
+function Details({ x, eta, zone, option, on, diesel, busy, onStop, onNav, go }: {
+  x: Along; eta: number; zone: string; option: Option; on: boolean; diesel: boolean; busy: boolean; onStop: () => void; onNav: () => void; go: (url: string) => void;
+}) {
+  const p = x.place;
+  const { route } = option;
+  const [extra, setExtra] = useState<number | 'failed' | null>(null);
+  const [lng, lat] = p.at;
+  useEffect(() => {
+    if (on) return;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => {
+      detourSec(route, x.mi, [lng, lat], ctl.signal).then((v) => { if (!ctl.signal.aborted) setExtra(v ?? 'failed'); }, () => { if (!ctl.signal.aborted) setExtra('failed'); });
+    }, 400);
+    return () => { clearTimeout(timer); ctl.abort(); };
+  }, [route, x.mi, lng, lat, on]);
+  const town = townNear(p.at, 15);
+  const wait = STOP_MIN[p.kind];
+  const has = [p.trucks || p.truckStop ? 'truck access' : '', p.truckDiesel ? 'truck diesel' : p.diesel ? 'diesel' : '', p.showers ? 'showers' : '', p.toilets ? 'restrooms' : '', p.changing ? 'changing table' : ''].filter(Boolean).join(', ');
+  const unknown = [p.kind === 'fuel' && !p.trucks && !p.truckStop && p.trucks === null ? 'Truck access not listed.' : '', diesel && p.diesel === null && !p.truckDiesel ? 'Diesel not listed.' : '', p.kind === 'rest' && p.toilets === null ? 'Restrooms not listed. It may only be a parking area.' : '', p.kind === 'rest' && p.toilets === false ? 'No restrooms.' : ''].filter(Boolean).join(' ');
+  const brand = brandInfo(p.brand);
+  return (
+    <View style={{ gap: 9, paddingTop: 4 }}>
+      <Txt size={15}>{`${has ? `Listed: ${has}. ` : ''}${unknown ? `${unknown} ` : ''}${hoursText(p.hours, eta, zone)}.`}</Txt>
+      {!on ? <Txt size={15}>{extra === null ? 'Checking how much time it adds' : extra === 'failed' ? `Added driving time couldn't be checked. A stop here also counts ${wait} min.` : `Adds about ${Math.max(1, Math.round(extra / 60))} min of driving, plus a ${wait} min stop.`}</Txt> : null}
+      <Btn quiet={on} busy={busy} label={on ? 'Remove stop' : 'Add stop'} onPress={onStop} />
+      <View style={[s.chips, { flexWrap: 'wrap' }]}>
+        {p.kind === 'fuel' ? <Btn quiet icon="open" label="Live price" style={s.half} onPress={() => go(livePrice(placeName(p), town, regionAt(p.at), p.at))} /> : null}
+        <Btn quiet label="Navigate" style={s.half} onPress={onNav} />
+        {brand?.site ? <Btn quiet icon="open" label={`${brand.name} site`} style={s.half} onPress={() => go(brand.site!)} /> : null}
+      </View>
+    </View>
+  );
+}
+
+function DoneNote({ done, loading, error, route, end, noWeather, onUndo, onClose }: { done: Done; loading: boolean; error: unknown; route: string | undefined; end: string; noWeather: boolean; onUndo: () => void; onClose: () => void }) {
+  const moved = route && route !== done.route ? ` Your route is now ${route.replace(/^Via/, 'via')}.` : '';
+  const leave = done.leave && done.zone ? ` Leaving about ${weekday(done.leave, done.zone)} ${clock(Math.round(done.leave / 900) * 900, done.zone)}.` : '';
+  return (
+    <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+      <Notice level={error ? 2 : null}>
+        <Txt size={15}>{error ? `${done.text} The new route couldn't load. ${explain(error)}` : loading ? `${done.text} Updating your route` : `${done.text}${leave} ${end.replace('Arrive', 'You now arrive')}${noWeather ? ", not counting weather, because the forecast didn't load" : ''}.${moved}`}</Txt>
+        <View style={s.chips}><Btn quiet label="Undo" style={{ flex: 1 }} onPress={onUndo} /><Btn quiet label="OK" style={{ flex: 1 }} onPress={onClose} /></View>
+      </Notice>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  empty: { flex: 1, padding: 20, gap: 16 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  chips: { flexDirection: 'row', gap: 8 },
+  half: { flexGrow: 1, flexBasis: '45%', paddingHorizontal: 10 },
+  town: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, padding: 12 },
+  townRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, paddingVertical: 11, minHeight: 60 },
+  area: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginTop: 10 },
+  card: { borderBottomWidth: 1, paddingVertical: 8 },
+  foot: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1 },
+});

@@ -199,11 +199,13 @@ function useTripState() {
   const { depart, stops } = plan;
   const zone = plan.from?.timeZone;
   const options = useMemo(() => (loaded?.routes ?? []).map((r, i) => {
-    const timeline = buildTimeline(r.route, r.forecasts, depart, {
+    /** The same drive leaving at another time, for when you're running early or late */
+    const leaving = (at: number) => buildTimeline(r.route, r.forecasts, at, {
       trafficSec: i === index ? delay : null, fallbackZone: zone ?? 'America/Denver', windSensitive: vehicle.windSensitive,
       stopMinutes: stops.map((s) => s.minutes), alerts: early ? undefined : known?.byRoute[i],
     });
-    return { ...r, timeline, segments: toSegments(timeline.pieces) };
+    const timeline = leaving(depart);
+    return { ...r, timeline, leaving, segments: toSegments(timeline.pieces) };
   }), [loaded, depart, index, delay, zone, vehicle.windSensitive, stops, known, early]);
   const routes = useMemo(() => (loaded?.routes ?? []).map((r) => r.route), [loaded]);
 

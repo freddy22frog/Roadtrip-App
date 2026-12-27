@@ -1,24 +1,24 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Input, Screen, useBack } from '../components/Screen';
-import { Btn, Notice, Txt } from '../components/ui';
-import { clock, monthDay, weekday } from '../domain/time';
-import { makeBackup, type SavedTrip } from '../domain/trips';
-import { fileName } from '../domain/share';
-import { pickFile, saveFile, sendFile } from '../services/files';
-import { fileRoute } from '../services/incoming';
-import { load, save } from '../services/store';
-import { useTheme } from '../theme';
-import { useTrip } from '../trip';
+import { Input, Screen } from '../../components/Screen';
+import { Btn, Notice, Txt } from '../../components/ui';
+import { clock, monthDay, weekday } from '../../domain/time';
+import { makeBackup, type SavedTrip } from '../../domain/trips';
+import { fileName } from '../../domain/share';
+import { pickFile, saveFile, sendFile } from '../../services/files';
+import { fileRoute } from '../../services/incoming';
+import { load, save } from '../../services/store';
+import { useTheme } from '../../theme';
+import { useTrip } from '../../trip';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export default function Trips() {
   const t = useTheme();
   const trip = useTrip();
-  const back = useBack();
   const router = useRouter();
+  const back = () => router.navigate('/');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [gone, setGone] = useState<SavedTrip | null>(null);
@@ -28,7 +28,12 @@ export default function Trips() {
   const { forgetSnapshot } = trip;
   const last = useRef<SavedTrip | null>(null);
   useEffect(() => { last.current = gone; }, [gone]);
-  useEffect(() => () => { if (last.current) forgetSnapshot(last.current.id); }, [forgetSnapshot]);
+  useFocusEffect(useCallback(() => () => {
+    if (last.current) forgetSnapshot(last.current.id);
+    setGone(null);
+    setExpanded(null);
+    setMessage(null);
+  }, [forgetSnapshot]));
   const drop = (x: SavedTrip) => {
     if (gone) forgetSnapshot(gone.id);
     trip.deleteTrip(x.id);
@@ -67,7 +72,7 @@ export default function Trips() {
   };
 
   return (
-    <Screen title="My trips">
+    <Screen title="My trips" tab>
       <Btn quiet label="Start a new trip" onPress={() => { trip.startNew(); back(); }} />
       <Btn quiet label="Open a shared trip" onPress={openFile} />
       {gone ? <Notice level={null}><Txt>{`${gone.name} deleted`}</Txt><Btn quiet label="Undo" onPress={() => { trip.restoreTrip(gone); setGone(null); }} /></Notice> : null}

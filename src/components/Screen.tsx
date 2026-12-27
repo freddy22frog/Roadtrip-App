@@ -10,16 +10,17 @@ export function useBack() {
   return () => (router.canGoBack() ? router.back() : router.replace('/'));
 }
 
-export function Screen({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
+/** `tab` is for the bottom tabs, which have no Back button and already sit above Android's buttons */
+export function Screen({ title, children, footer, tab }: { title: string; children: ReactNode; footer?: ReactNode; tab?: boolean }) {
   const t = useTheme();
   const inset = useSafeAreaInsets();
   const back = useBack();
   return (
     // The keyboard view sets its own bottom padding, so the space for Android's buttons goes inside it
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.sheet }}>
-      <View style={{ flex: 1, paddingTop: inset.top + 8, paddingBottom: inset.bottom }}>
+      <View style={{ flex: 1, paddingTop: inset.top + 8, paddingBottom: tab ? 0 : inset.bottom }}>
       <View style={s.head}>
-        <IconBtn name="back" label="Back" onPress={back} />
+        {tab ? null : <IconBtn name="back" label="Back" onPress={back} />}
         <Txt size={22} weight={800} accessibilityRole="header" style={{ flex: 1 }}>{title}</Txt>
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>{children}</ScrollView>

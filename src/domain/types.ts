@@ -107,6 +107,9 @@ export type Timeline = {
   stopSec: number;
   /** When you'd reach each stop */
   stopEta: number[];
+  /** Matching miles and times, including the wait at each stop */
+  clockMi: number[];
+  clockAt: number[];
   pieces: Piece[];
   /** Miles with no usable forecast */
   unknownMi: number;

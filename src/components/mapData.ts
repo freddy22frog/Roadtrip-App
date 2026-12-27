@@ -16,7 +16,21 @@ export type TripMapProps = {
   onPickRoute: (i: number) => void;
   onPickSegment: (i: number) => void;
   onMapError: () => void;
+  /** Found places. Weather labels are hidden while these show. */
+  marks?: Mark[];
+  onPickMark?: (key: string) => void;
+  /** Point to center on, such as the chosen place */
+  look?: LngLat | null;
+  me?: LngLat | null;
 };
+export type Mark = { key: string; at: LngLat; on: boolean };
+
+export const markPoints = (marks: Mark[]): GeoJSON.FeatureCollection => ({
+  type: 'FeatureCollection',
+  features: marks.map((m) => ({ type: 'Feature', properties: { key: m.key, on: m.on }, geometry: { type: 'Point', coordinates: m.at } })),
+});
+/** Nearby places join into one dot until you zoom in */
+export const CLUSTER = { radius: 26, maxZoom: 11 };
 
 const line = (coordinates: [number, number][], properties: Record<string, unknown>): GeoJSON.Feature => ({
   type: 'Feature', properties, geometry: { type: 'LineString', coordinates },

@@ -1,3 +1,4 @@
+import { STATE_NAMES } from '../domain/states';
 import type { Place } from '../domain/types';
 import { fetchJson } from './http';
 
@@ -11,13 +12,8 @@ export function splitQuery(q: string): { name: string; region: string } {
   return { name: name.trim(), region: rest.join(',').trim().toLowerCase() };
 }
 
-const STATES: Record<string, string> = Object.fromEntries(
-  'AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming'
-    .split('|').map((s) => [s.slice(0, 2).toLowerCase(), s.slice(3).toLowerCase()]),
-);
-
 export function filterPlaces(r: Result, region: string): Place[] {
-  const want = STATES[region] ?? region;
+  const want = STATE_NAMES[region.toUpperCase()]?.name.toLowerCase() ?? region;
   return (r.results ?? [])
     .filter((x) => x.country_code === 'US' || x.country_code === 'CA')
     .filter((x) => !want || (x.admin1 ?? '').toLowerCase().startsWith(want))

@@ -45,6 +45,8 @@ export function buildTimeline(
   let stopSec = 0;
   const stops = route.stopMi.map((mi, i) => ({ mi, sec: (opts.stopMinutes?.[i] ?? 0) * 60 }));
   const stopEta: number[] = [];
+  const clockMi = [0];
+  const clockAt = [depart];
 
   const plan = planPieces(route);
   const lastPiece = plan.length - 1;
@@ -64,20 +66,31 @@ export function buildTimeline(
     const moving = base * stretch + lost;
     let waited = 0;
     for (const s of here) {
-      stopEta.push(t + (moving * (s.mi - p.fromMi)) / (p.toMi - p.fromMi) + waited);
+      const reached = t + (moving * (s.mi - p.fromMi)) / (p.toMi - p.fromMi) + waited;
+      stopEta.push(reached);
+      clockMi.push(s.mi, s.mi);
+      clockAt.push(reached, reached + s.sec);
       waited += s.sec;
     }
     stopSec += waited;
     t += moving + waited;
+    clockMi.push(p.toMi);
+    clockAt.push(t);
     return { ...p, eta, timeZone: f?.timeZone ?? opts.fallbackZone, conditions, risk, alerts };
   });
 
-  return { depart, arrive: t, driveSec: route.seconds, weatherSec, trafficSec, stopSec, stopEta, pieces, unknownMi };
+  return { depart, arrive: t, driveSec: route.seconds, weatherSec, trafficSec, stopSec, stopEta, clockMi, clockAt, pieces, unknownMi };
 }
+
+/** When you'd pass a mile. At a stop itself this is when you'd leave it. */
+export const timeAt = (timeline: Timeline, mi: number): number => interpolate(timeline.clockMi, timeline.clockAt, mi);
+/** The mile you'd be at. Before leaving it's 0. While stopped it's the stop. */
+export const mileAt = (timeline: Timeline, t: number): number => interpolate(timeline.clockAt, timeline.clockMi, t);
+export const pieceAt = (timeline: Timeline, mi: number): Piece => timeline.pieces.find((p) => mi < p.toMi) ?? timeline.pieces[timeline.pieces.length - 1];
 
 /** The time zone the forecast reports at a mile. A stop's own zone can be a guess when the app suggested it. */
 export const zoneAt = (timeline: Timeline, mi: number): string =>
-  (timeline.pieces.find((p) => mi < p.toMi) ?? timeline.pieces[timeline.pieces.length - 1]).timeZone;
+  pieceAt(timeline, mi).timeZone;
 
 /** Joins neighboring pieces with the same risk level. */
 export function toSegments(pieces: Piece[]): Segment[] {

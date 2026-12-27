@@ -62,3 +62,18 @@ export function duration(sec: number): string {
   if (m < 60) return `${m} min`;
   return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 60)} h`;
 }
+
+/** Minutes past midnight on the local clock */
+export function wallMinutes(t: number, timeZone: string): number {
+  const w = wallParts(t, timeZone);
+  return w.h * 60 + w.mi;
+}
+
+/** Unix seconds for a clock hour on a day counted by dayNumber */
+export const atHour = (day: number, hour: number, timeZone: string): number => {
+  const d = new Date(day * 86400000);
+  return fromWall({ y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: hour, mi: 0 }, timeZone);
+};
+/** 2026-12-24 for a day counted by dayNumber */
+export const isoDay = (day: number): string => new Date(day * 86400000).toISOString().slice(0, 10);
+export const dayText = (day: number): string => formatter({ timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(day * 86400000));

@@ -2,7 +2,7 @@ export type ErrorKind = 'offline' | 'timeout' | 'limit' | 'daily' | 'auth' | 'se
 
 /** Never put a URL or key in `message`: it can reach the screen. */
 export class ServiceError extends Error {
-  constructor(public kind: ErrorKind, public service: string, public status?: number, public body?: unknown) {
+  constructor(public kind: ErrorKind, public service: string, public status?: number, public body?: unknown, public retryAfterSec?: number) {
     super(`${service}: ${kind}${status ? ` (${status})` : ''}`);
     this.name = 'ServiceError';
   }
@@ -42,7 +42,7 @@ export async function fetchJson<T>(
     if (!res.ok) {
       const daily = /daily|tomorrow/i.test(String((body as { reason?: string } | undefined)?.reason ?? ''));
       const kind = res.status === 429 ? (daily ? 'daily' : 'limit') : res.status === 401 || res.status === 403 ? 'auth' : 'server';
-      throw new ServiceError(kind, service, res.status, body);
+      throw new ServiceError(kind, service, res.status, body, Number(res.headers.get('retry-after')) || undefined);
     }
     if (body === undefined) throw new ServiceError('data', service, res.status);
     return body as T;

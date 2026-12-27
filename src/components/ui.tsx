@@ -19,8 +19,8 @@ export function Txt({ size = 16, weight = 400, muted, color, style, ...rest }: T
   );
 }
 
-export function Btn({ label, onPress, quiet, busy, disabled, style }: {
-  label: string; onPress: () => void; quiet?: boolean; busy?: boolean; disabled?: boolean; style?: ViewStyle;
+export function Btn({ label, onPress, quiet, busy, disabled, style, icon }: {
+  label: string; onPress: () => void; quiet?: boolean; busy?: boolean; disabled?: boolean; style?: ViewStyle; icon?: keyof typeof ICONS;
 }) {
   const t = useTheme();
   const ink = quiet ? t.ink : t.onAct;
@@ -32,7 +32,7 @@ export function Btn({ label, onPress, quiet, busy, disabled, style }: {
       onPress={onPress}
       style={({ pressed }) => [s.btn, { backgroundColor: quiet ? t.raise : t.act, borderColor: quiet ? t.line : t.act, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, style]}
     >
-      {busy ? <ActivityIndicator color={ink} /> : null}
+      {busy ? <ActivityIndicator color={ink} /> : icon ? <Icon name={icon} size={20} color={ink} /> : null}
       <Txt weight={700} color={ink} style={{ textAlign: 'center' }}>{label}</Txt>
     </Pressable>
   );
@@ -48,6 +48,17 @@ const ICONS = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   up: 'M6 15l6-6 6 6',
   down: 'M6 9l6 6 6-6',
+  route: 'M3.500 19a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M15.500 5a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M8.500 19H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6.500',
+  explore: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M15.500 8.500l-2 5-5 2 2-5z',
+  fuel: 'M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4M14 12h2a2 2 0 0 1 2 2v3a1.500 1.500 0 0 0 3 0V9l-3-3',
+  stay: 'M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6M5.200 11a1.800 1.800 0 1 0 3.600 0a1.800 1.800 0 1 0-3.600 0',
+  rest: 'M4 20V8M20 20V8M4 12h16M2 8h20M8 20v-4h8v4',
+  potty: 'M7 3v8h11a6 6 0 0 1-6 6H9.500L9 21h7M7 3H4v8h3l1.500 5',
+  star: 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z',
+  open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  minus: 'M5 12h14',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M5 12.500l4.500 4.500L19 7',
 };
 export function Icon({ name, size = 24, color }: { name: keyof typeof ICONS; size?: number; color?: string }) {
   const t = useTheme();
@@ -111,7 +122,20 @@ export function Notice({ children, level = 1 }: { children: ReactNode; level?: R
   );
 }
 
+export function Chip({ label, on, onPress, icon, grow, role = 'button' }: { label: string; on: boolean; onPress: () => void; icon?: keyof typeof ICONS; grow?: boolean; role?: 'button' | 'tab' }) {
+  const t = useTheme();
+  const ink = on ? t.onAct : t.ink;
+  return (
+    <Pressable accessibilityRole={role} accessibilityState={{ selected: on }} onPress={onPress}
+      style={({ pressed }) => [s.chip, { backgroundColor: on ? t.act : t.raise, borderColor: on ? t.act : t.line, opacity: pressed ? 0.7 : 1 }, grow && { flex: 1, paddingHorizontal: 4 }]}>
+      {icon ? <Icon name={icon} size={19} color={ink} /> : null}
+      <Txt size={15} weight={700} color={ink} numberOfLines={1}>{label}</Txt>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
+  chip: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 13, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
   btn: { minHeight: 50, borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 7, paddingVertical: 4, paddingLeft: 6, paddingRight: 10, flexShrink: 1 },

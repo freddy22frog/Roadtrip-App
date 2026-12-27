@@ -2,23 +2,24 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DepartPicker } from '../components/DepartPicker';
-import { PlacePicker } from '../components/PlacePicker';
-import { TripMap } from '../components/TripMap';
-import { Input } from '../components/Screen';
-import { Btn, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Txt } from '../components/ui';
-import { clock, dayNumber, duration, monthDay, weekday, zoneName } from '../domain/time';
-import { worstOf, zoneAt } from '../domain/timeline';
-import { townNear } from '../domain/towns';
-import type { Place, Segment } from '../domain/types';
-import { explain, fetchJson, ServiceError } from '../services/http';
-import { useTheme } from '../theme';
-import { suggestStops, newId } from '../domain/trips';
-import { fileName } from '../domain/share';
-import type { SavedTrip } from '../domain/trips';
-import { fuelFor } from '../domain/vehicle';
-import { sendFile } from '../services/files';
-import { type Option, type Trip, useTrip } from '../trip';
+import { DepartPicker } from '../../components/DepartPicker';
+import { StartTrip } from '../../components/StartTrip';
+import { PlacePicker } from '../../components/PlacePicker';
+import { TripMap } from '../../components/TripMap';
+import { Input } from '../../components/Screen';
+import { Btn, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Txt } from '../../components/ui';
+import { clock, dayNumber, duration, monthDay, weekday, zoneName } from '../../domain/time';
+import { worstOf, zoneAt } from '../../domain/timeline';
+import { townNear } from '../../domain/towns';
+import type { Place, Segment } from '../../domain/types';
+import { explain, fetchJson, ServiceError } from '../../services/http';
+import { useTheme } from '../../theme';
+import { suggestStops, newId } from '../../domain/trips';
+import { fileName } from '../../domain/share';
+import type { SavedTrip } from '../../domain/trips';
+import { fuelFor } from '../../domain/vehicle';
+import { sendFile } from '../../services/files';
+import { type Option, type Trip, useTrip } from '../../trip';
 
 const label = (p: Place) => (p.region ? `${p.name}, ${p.region}` : p.name);
 
@@ -40,6 +41,7 @@ export default function TripScreen() {
   const trip = useTrip();
   const [picking, setPicking] = useState<'from' | 'to' | null>(null);
   const [timing, setTiming] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [open, setOpen] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
@@ -54,9 +56,9 @@ export default function TripScreen() {
   const zone = from?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const segments = option?.segments ?? [];
   const seg = focus === null ? null : segments[focus] ?? null;
-  const sheetH = !option ? 0 : Math.round(height * (open ? 0.72 : 0.42));
+  const sheetH = !option ? 0 : Math.round((height - inset.bottom) * (open ? 0.68 : 0.4));
   const [hintH, setHintH] = useState(230);
-  const covered = option ? sheetH : hintH + inset.bottom + 40;
+  const covered = option ? sheetH : hintH + 40;
   const stopPoints = useMemo(() => stops.map((x): [number, number] => [x.place.lng, x.place.lat]), [stops]);
   const padding = useMemo(() => ({ top: topH, bottom: covered }), [topH, covered]);
 
@@ -84,7 +86,7 @@ export default function TripScreen() {
     }
   };
   // A trip file opened from another app shows its own screen, so nothing may cover it
-  useFocusEffect(useCallback(() => () => { setPicking(null); setTiming(false); setNaming(null); }, []));
+  useFocusEffect(useCallback(() => () => { setPicking(null); setTiming(false); setStarting(false); setNaming(null); }, []));
 
   const checkMap = useCallback(() => {
     fetchJson('the map', 'https://tiles.openfreemap.org/planet', {}, 15000).then(() => setMapFailed(false), () => setMapFailed(true));
@@ -121,11 +123,10 @@ export default function TripScreen() {
             <View style={{ height: 1, backgroundColor: t.line }} />
             <Field label="To" value={to ? label(to) : 'Choose destination'} onPress={() => setPicking('to')} empty={!to} />
             <View style={{ height: 1, backgroundColor: t.line }} />
-            <Field label="Leave" value={leaveText} onPress={() => setTiming(true)} />
+            <Field label="Leave" value={leaveText} onPress={() => setTiming(true)} change />
           </View>
           <View style={{ gap: 8 }}>
             <IconBtn name="gear" label="Services and display" onPress={() => router.push('/services')} />
-            <IconBtn name="trips" label="My trips" onPress={() => router.push('/trips')} />
             {from && to ? <IconBtn name="swap" label="Swap start and destination" onPress={() => change(() => trip.setPlaces(to, from, [...stops].reverse()))} /> : null}
           </View>
         </View>
@@ -149,14 +150,18 @@ export default function TripScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Show less' : 'Show more'} onPress={() => setOpen(!open)} style={s.grab}>
             <Icon name={open ? 'down' : 'up'} color={t.mut} />
           </Pressable>
-          <ScrollView key={seg ? `s${focus}` : 'all'} style={{ marginBottom: inset.bottom }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 14 }}>
+          <ScrollView key={seg ? `s${focus}` : 'all'} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 14 }}>
             {seg ? <SegmentDetail seg={seg} alerts={trip.alerts} place={whereIs(seg, option.route.roads)} onBack={() => setFocus(null)} /> : (
               <>
                 <Summary option={option} depart={depart} zone={to?.timeZone ?? zone} startZone={zone} />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Btn label="Start trip" style={{ flex: 1, paddingHorizontal: 8 }} onPress={() => setStarting(true)} />
+                  <Btn quiet label="Change departure" style={{ flex: 1.3, paddingHorizontal: 8 }} onPress={() => setTiming(true)} />
+                </View>
                 {trip.open && !trip.dirty ? <Txt muted>{`Saved as ${trip.open.name}`}</Txt> : (
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {trip.open ? <Btn label="Save changes" style={{ flex: 1 }} onPress={() => trip.saveTrip()} /> : null}
-                    <Btn quiet={!!trip.open} label={trip.open ? 'Save as new' : 'Save road trip'} style={{ flex: 1 }} onPress={() => { setSending(false); setNaming(`${from?.name} to ${to?.name}`); }} />
+                    {trip.open ? <Btn quiet label="Save changes" style={{ flex: 1 }} onPress={() => trip.saveTrip()} /> : null}
+                    <Btn quiet label={trip.open ? 'Save as new' : 'Save road trip'} style={{ flex: 1 }} onPress={() => { setSending(false); setNaming(`${from?.name} to ${to?.name}`); }} />
                   </View>
                 )}
                 <Btn quiet label={trip.open && !trip.dirty ? 'Share road trip' : trip.open ? 'Save changes and share' : 'Save and share'}
@@ -210,10 +215,10 @@ export default function TripScreen() {
           </ScrollView>
         </View>
       ) : !trip.loading && !trip.error && !(from && to) ? (
-        <View onLayout={(e) => setHintH(e.nativeEvent.layout.height)} style={[s.hint, { backgroundColor: t.sheet, bottom: inset.bottom + 40 }]}>
+        <View onLayout={(e) => setHintH(e.nativeEvent.layout.height)} style={[s.hint, { backgroundColor: t.sheet, bottom: 40 }]}>
           <Txt size={18} weight={700}>See the weather when you&apos;ll get there</Txt>
           <Txt muted>Choose a start and a destination. The route is colored by the forecast at the time you&apos;d reach each part.</Txt>
-          {trip.trips.length ? <Btn quiet label="Open a saved trip" onPress={() => router.push('/trips')} /> : null}
+          {trip.trips.length ? <Btn quiet label="Open a saved trip" onPress={() => router.navigate('/trips')} /> : null}
           <Btn label={from ? 'Choose destination' : 'Choose start'} onPress={() => setPicking(from ? 'to' : 'from')} />
         </View>
       ) : null}
@@ -241,6 +246,10 @@ export default function TripScreen() {
           </KeyboardAvoidingView>
         </Modal>
       ) : null}
+      {starting && option && to ? (
+        <StartTrip to={to} stops={stops} stopEta={option.timeline.stopEta} depart={depart} arrive={option.timeline.arrive} zone={zone} onClose={() => setStarting(false)}
+          onLeaveNow={() => change(() => trip.setDepart(Math.floor(Date.now() / 1000)))} key={depart} />
+      ) : null}
       {timing ? <DepartPicker value={depart} timeZone={zone} onClose={() => setTiming(false)} onDone={(v) => { setTiming(false); change(() => trip.setDepart(v)); }} /> : null}
     </View>
   );
@@ -248,12 +257,13 @@ export default function TripScreen() {
 const NONE: never[] = [];
 
 
-function Field({ label: l, value, onPress, empty }: { label: string; value: string; onPress: () => void; empty?: boolean }) {
+function Field({ label: l, value, onPress, empty, change }: { label: string; value: string; onPress: () => void; empty?: boolean; change?: boolean }) {
   const t = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${l}: ${value}`} onPress={onPress} style={({ pressed }) => [s.field, { opacity: pressed ? 0.6 : 1 }]}>
       <Txt size={14} muted style={{ width: 46 }}>{l}</Txt>
       <Txt weight={700} color={empty ? t.act : t.ink} numberOfLines={1} style={{ flex: 1 }}>{value}</Txt>
+      {change ? <Txt size={14} weight={600} color={t.act}>Change</Txt> : null}
     </Pressable>
   );
 }

@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { boundsOf, slice } from '../domain/geo';
-import { alternates, pickPins, riskLines, type TripMapProps } from './mapData';
+import { alternates, CLUSTER, markPoints, pickPins, riskLines, type TripMapProps } from './mapData';
 import { Pin } from './Pin';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -33,6 +33,12 @@ export function TripMap(p: TripMapProps) {
       add('alt-line', 'alternates', p.theme.mut, 4.5);
       add('risk-case', 'risk', p.theme.ink, 11);
       add('risk-line', 'risk', ['get', 'color'], 7);
+      m.addSource('marks', { type: 'geojson', data: empty, cluster: true, clusterRadius: CLUSTER.radius, clusterMaxZoom: CLUSTER.maxZoom });
+      m.addLayer({ id: 'marks-dot', source: 'marks', type: 'circle', paint: {
+        'circle-radius': ['case', ['has', 'point_count'], 9, ['get', 'on'], 11, 7],
+        'circle-color': ['case', ['boolean', ['get', 'on'], false], p.theme.act, p.theme.sheet], 'circle-stroke-width': 2.500,
+        'circle-stroke-color': ['case', ['boolean', ['get', 'on'], false], p.theme.halo, p.theme.ink] } });
+      m.on('click', 'marks-dot', (e) => { const k = e.features![0].properties.key; if (k) latest.current.onPickMark?.(k); });
       m.on('click', 'risk-case', (e) => latest.current.onPickSegment(e.features![0].properties.index));
       m.on('click', 'alt-case', (e) => latest.current.onPickRoute(e.features![0].properties.index));
       setMap(m);
@@ -46,12 +52,14 @@ export function TripMap(p: TripMapProps) {
     (map.getSource('risk') as maplibregl.GeoJSONSource).setData(riskLines(route, p.segments, p.theme));
   }, [map, route, p.routes, p.selected, p.segments, p.theme]);
   useEffect(() => {
-    if (!map || !route) return;
+    if (!map || !route || p.look) return;
     const b = boundsOf(from === 0 && to === route.miles ? p.routes.flatMap((r) => r.coords) : slice(route, from, to));
     map.fitBounds(b, { duration: 0, padding: { top: top + 36, bottom: bottom + 36, left: 48, right: 48 } });
-  }, [map, route, p.routes, from, to, top, bottom]);
+  }, [map, route, p.routes, from, to, top, bottom, p.look]);
 
-  const pins = useMemo(() => pickPins(p.pieces, from, to), [p.pieces, from, to]);
+  useEffect(() => { if (map) (map.getSource('marks') as maplibregl.GeoJSONSource).setData(markPoints(p.marks ?? [])); }, [map, p.marks]);
+  useEffect(() => { if (map && p.look) map.jumpTo({ center: p.look, zoom: 12.5 }); }, [map, p.look]);
+  const pins = useMemo(() => (p.marks ? [] : pickPins(p.pieces, from, to)), [p.marks, p.pieces, from, to]);
   const els = useMemo(() => pins.map(() => document.createElement('div')), [pins]);
   useEffect(() => {
     if (!map) return;

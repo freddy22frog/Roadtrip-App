@@ -6,7 +6,8 @@ import { PlacePicker } from '../components/PlacePicker';
 import { Btn, IconBtn, Notice, RiskIcon, levelName, Txt } from '../components/ui';
 import { addDays, dayNumber, duration, fromWall, monthDay, weekday } from '../domain/time';
 import type { Place, RiskLevel } from '../domain/types';
-import { eiaAreas, type FuelMatch, type FuelResult, type FuelStation, googleStations, hereStations, matchStations } from '../services/fuel';
+import { areaPrice } from '../domain/fuelAreas';
+import { eiaPrices, type FuelMatch, type FuelResult, type FuelStation, googleStations, hereStations, matchStations } from '../services/fuel';
 import { explain } from '../services/http';
 import { getKey, type KeyName, setKey } from '../services/keys';
 import { searchPlaces } from '../services/places';
@@ -56,7 +57,7 @@ export default function Services() {
           <Source name="Weather and city search: Open-Meteo (CC BY 4.0)" url="https://open-meteo.com" />
           <Source name="Official alerts: US National Weather Service" url="https://www.weather.gov" />
           <Source name="Town names: GeoNames (CC BY 4.0)" url="https://www.geonames.org" />
-          <Txt size={14} muted>The places and times you search are sent to these services. The app has no account and doesn&apos;t use your location.</Txt>
+          <Txt size={14} muted>The places and times you search are sent to these services. The app has no account. Your location is used only when you tap Potty break or Near me, and is never saved. Checking how long a stop adds sends that stop to the route service, not where you are.</Txt>
         </Section>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -259,12 +260,13 @@ function AreaCheck() {
   const check = () => c.run(async () => {
     const key = await getKey('eia');
     if (!key) return [{ ok: false, text: 'Save an EIA key first.' }];
-    const r = await eiaAreas(key);
-    if (!r.areas.length) return [{ ok: false, text: 'EIA answered, but sent no prices.' }];
-    return [{ ok: true, text: `Week of ${r.week}: ${r.areas.length} areas. ${r.areas.map((a) => `${a.name} $${a.price.toFixed(2)}`).join(', ')}` }];
+    const r = await eiaPrices(key);
+    const us = areaPrice(r, 'CO', 'regular');
+    if (!r.length || !us) return [{ ok: false, text: 'EIA answered, but sent no prices.' }];
+    return [{ ok: true, text: `Working. ${us.name} regular averaged $${us.price.toFixed(2)} in the week of ${us.week}.` }];
   });
   return (
-    <Section title="Area gas averages: EIA" note="Weekly averages from the US Energy Information Administration, for planning ahead.">
+    <Section title="Area gas averages: EIA" note="Weekly averages from the US Energy Information Administration, for planning ahead. The Fuel list in Explore uses them.">
       <KeyField name="eia" label="EIA key" />
       <Btn quiet label="Test area averages" busy={c.busy} onPress={check} />
       <Results items={c.results} />

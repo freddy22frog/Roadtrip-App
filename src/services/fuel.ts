@@ -1,3 +1,4 @@
+import { type AreaPrice, GRADES } from '../domain/fuelAreas';
 import { distanceMi } from '../domain/geo';
 import type { LngLat } from '../domain/types';
 import { fetchJson } from './http';
@@ -89,13 +90,23 @@ export function matchStations(here: FuelStation[], google: FuelStation[]): FuelM
   return rows.sort((a, b) => Number(!!b.here && !!b.google) - Number(!!a.here && !!a.google));
 }
 
-/** Weekly average gas prices from the US Energy Information Administration. */
-export async function eiaAreas(key: string): Promise<{ week: string; areas: { name: string; price: number }[] }> {
-  const r = await fetchJson<{ response?: { data?: Record<string, string | number | null>[] } }>('EIA',
-    `https://api.eia.gov/v2/petroleum/pri/gnd/data/?api_key=${encodeURIComponent(key)}&frequency=weekly&data[0]=value&facets[product][]=EPMR&sort[0][column]=period&sort[0][direction]=desc&length=60`);
-  const rows = r.response?.data ?? [];
-  const week = String(rows[0]?.period ?? '');
-  const areas = rows.filter((x) => String(x.period) === week && x.value != null)
-    .map((x) => ({ name: String(x['area-name'] ?? x.duoarea), price: Number(x.value) }));
-  return { week, areas };
+type EiaRow = Record<string, string | number | null>;
+/** The newest week each area reported, for every grade */
+export function parseEia(r: { response?: { data?: EiaRow[] } }): AreaPrice[] {
+  const best = new Map<string, AreaPrice>();
+  for (const x of r.response?.data ?? []) {
+    const price = Number(x.value);
+    const [area, product, week] = [String(x.duoarea), String(x.product), String(x.period)];
+    if (x.value == null || !(price > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(week)) continue;
+    const have = best.get(`${area}/${product}`);
+    if (!have || have.week < week) best.set(`${area}/${product}`, { area, product, price, week });
+  }
+  return [...best.values()];
+}
+
+/** Weekly average pump prices from the US Energy Information Administration. */
+export async function eiaPrices(key: string): Promise<AreaPrice[]> {
+  const since = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
+  return parseEia(await fetchJson('EIA',
+    `https://api.eia.gov/v2/petroleum/pri/gnd/data/?api_key=${encodeURIComponent(key)}&frequency=weekly&data[0]=value${GRADES.map((g) => `&facets[product][]=${g.product}`).join('')}&start=${since}&sort[0][column]=period&sort[0][direction]=desc&length=600`));
 }
