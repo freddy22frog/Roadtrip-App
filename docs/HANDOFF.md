@@ -25,7 +25,7 @@ Explore > Detours lists roads from `src/data/byways.json` (14, mostly western) w
 "Kids aboard" in the Potty Break sheet (`src/domain/breaks.ts`, saved as `choices.kids`). Planned breaks are stops with `kids: true`, so a new plan replaces only them; your stops with a stay restart the clock. Arrival times in the plan don't count the earlier breaks. 0.5.x as approved is now complete, pending the owner's phone test.
 
 ## 0.5.4: street addresses
-Search moved from Open-Meteo's town geocoder to Photon, with the US Census for house numbers and `towns.json` without signal (see the README). Time zones come from Open-Meteo when a result is picked, else an estimate by state (`src/domain/zones.ts`). Neither search service had been called for real when this was written, and addresses can now be in saved and shared trips.
+Search moved from Open-Meteo's town geocoder to Photon, with the US Census for house numbers and `towns.json` without signal (see the README). Time zones come from Open-Meteo when a result is picked, else an estimate by state (`src/domain/zones.ts`). On December 27, 2026 the Census lookup and the time zone call worked for real; Photon reset the connection from the cloud, so its answers have only been mocked. Settings > Connection tests checks both on the phone. Also, addresses can now be in saved and shared trips.
 
 ## Decisions already made
 - **Free services only, no payment card.** So no Google Places, live pump prices, or hotel ratings. Google's terms also don't allow its places on this map.
