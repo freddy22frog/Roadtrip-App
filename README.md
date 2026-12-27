@@ -90,3 +90,8 @@ Test APKs are signed with the public debug key that comes with the project templ
 
 ## Design
 `docs/mockups` holds the approved screen mockups. They use sample data and open in any browser.
+
+## License
+[PolyForm Noncommercial 1.0.0](LICENSE): you can use, change and share this app for noncommercial purposes. For commercial use, ask me first.
+
+Parts from Expo's project template stay under [MIT](LICENSE-EXPO). Other libraries and data services have their own terms.
