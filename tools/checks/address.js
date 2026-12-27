@@ -1,0 +1,12 @@
+const{check}=require('./common');
+const f=(lng,lat,p)=>({geometry:{coordinates:[lng,lat]},properties:{countrycode:'US',...p}});
+check(async({open,snap,txt,over,ok})=>{const p=await open({w:360,h:740});const B=(n,o)=>p.getByRole('button',{name:n,...o});const asked=[],census=[],routed=[];
+ await p.route('**/photon.komoot.io/**',r=>{const q=new URL(r.request().url()).searchParams.get('q');asked.push(q);r.fulfill({json:{features:/main/i.test(q)?[f(-95.93,41.26,{type:'street',name:'Main Street',city:'Omaha',state:'Nebraska',postcode:'68102'})]:[f(-104.985,39.739,{type:'city',osm_value:'city',name:'Denver',state:'Colorado'})]}})});
+ await p.route('**/geocoding.geo.census.gov/**',r=>{census.push(r.request().url());r.fulfill({json:{result:{addressMatches:[{matchedAddress:'123 MAIN ST, OMAHA, NE, 68102',coordinates:{x:-95.94,y:41.25},addressComponents:{city:'OMAHA',state:'NE',zip:'68102'}}]}}})});
+ p.on('request',r=>{if(/valhalla/.test(r.url()))routed.push(r.postData())});
+ const box=()=>p.getByPlaceholder(/Address, city/);
+ await B('Choose start',{exact:true}).last().click();await box().pressSequentially('Denver, CO',{delay:60});await p.waitForTimeout(900);ok('typing asks once: '+asked.length,asked.length===1);await B(/^Denver/).last().click();await p.waitForTimeout(1200);
+ await box().fill('123 Main St, Omaha, NE 68102');await p.waitForTimeout(900);ok('Census not asked while typing',!census.length);await snap(p,'70-typed');
+ await box().press('Enter');await p.waitForTimeout(900);let x=await txt(p);await snap(p,'71-address');ok('address found',/123 Main St\s+Omaha, NE 68102/.test(x)&&census.length===1);ok('fits 360',await over(p));
+ await B(/^123 Main St/).click();await p.waitForTimeout(4000);x=await txt(p);await snap(p,'72-route');ok('trip uses the address',/Denver to 123 Main St|123 Main St, Omaha/.test(x));ok('routed to its coordinates',routed.some(b=>/"lat":41.25,"lon":-95.94/.test(b)));
+ ok('no page errors '+p.errs,!p.errs.length)});

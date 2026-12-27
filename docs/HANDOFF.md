@@ -24,6 +24,9 @@ Explore > Detours lists roads from `src/data/byways.json` (14, mostly western) w
 ## 0.5.3: kids' breaks
 "Kids aboard" in the Potty Break sheet (`src/domain/breaks.ts`, saved as `choices.kids`). Planned breaks are stops with `kids: true`, so a new plan replaces only them; your stops with a stay restart the clock. Arrival times in the plan don't count the earlier breaks. 0.5.x as approved is now complete, pending the owner's phone test.
 
+## 0.5.4: street addresses
+Search moved from Open-Meteo's town geocoder to Photon, with the US Census for house numbers and `towns.json` without signal (see the README). Time zones come from Open-Meteo when a result is picked, else an estimate by state (`src/domain/zones.ts`). Neither search service had been called for real when this was written, and addresses can now be in saved and shared trips.
+
 ## Decisions already made
 - **Free services only, no payment card.** So no Google Places, live pump prices, or hotel ratings. Google's terms also don't allow its places on this map.
 - Google sign-in, sync and a private signing key wait for v2. File sharing and backup cover it for now.
@@ -94,4 +97,4 @@ tools/android/emulator.sh stop
 - **Expo and React Native are newer than most training data.** Search the docs with `npx @expo/agent-cli docs:search` before using an unfamiliar API.
 
 ## Cloud setup
-Use the **Roadtrip-App** environment. It already allows the hosts the app needs: Open-Meteo, Valhalla, OpenFreeMap, both Overpass servers, the National Weather Service and `dl.google.com`.
+Use the **Roadtrip-App** environment. It already allows the hosts the app needs: Open-Meteo, Photon (`photon.komoot.io`), the Census Geocoder (`geocoding.geo.census.gov`), Valhalla, OpenFreeMap, both Overpass servers, the National Weather Service and `dl.google.com`.

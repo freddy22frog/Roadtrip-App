@@ -12,6 +12,6 @@ const run=async()=>{const p=await open({w:360,h:740});const B=(n,o)=>p.getByRole
  await edit(p);p.dead=1;await B('Stops: Add a stop').click();await pick2(p,'Rock Springs');await p.waitForTimeout(3000);await snap(p,'79-fail');ok('failed route keeps card open',await B(/^To/).count()===1&&/Try again/.test(await txt(p)));
  p.dead=0;await B('Try again').first().click();await p.waitForTimeout(4000);ok('folds after retry, stop counted',await B(/1 stop. Edit trip$/).count()===1);await snap(p,'80-stop');
  await p.locator('a[href="/trips"]').click();await p.waitForTimeout(400);await B(/^Open Denver/).first().click();await p.waitForTimeout(2500);ok('saved trip opens folded',await B(/Edit trip$/).count()===1);ok('errors '+p.errs,!p.errs.length)};
-const pick2=async(p,q)=>{p.dead=0;await p.getByPlaceholder(/City or town/).fill(q);const b=p.getByRole('button',{name:new RegExp('^'+q)}).last();await b.waitFor();p.dead=1;await b.click()};
+const pick2=async(p,q)=>{p.dead=0;await p.getByPlaceholder(/Address, city/).fill(q);const b=p.getByRole('button',{name:new RegExp('^'+q)}).last();await b.waitFor();p.dead=1;await b.click()};
 await all(ok,[run()]);
 });

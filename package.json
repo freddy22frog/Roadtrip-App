@@ -1,6 +1,6 @@
 {
   "name": "roadtrip",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/overpass": "^0.4.2",

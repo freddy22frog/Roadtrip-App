@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { looksLikeAddress } from '../domain/address';
 import type { Place } from '../domain/types';
 import { explain } from '../services/http';
 import { placeHere, WHERE_PROBLEM, whereAmI } from '../services/location';
-import { searchPlaces } from '../services/places';
+import { type Found, MIN_QUERY, searchPlaces, withTimeZone } from '../services/places';
 import { useTheme } from '../theme';
 import { Btn, IconBtn, Notice, Txt } from './ui';
 
-type Answer = { q: string; places: Place[]; error: string | null };
+type Answer = { q: string; submit: boolean; places: Found[]; note: string | null; error: string | null };
 
-export function PlacePicker({ title, here, onPick, onClose }: { title: string; here?: boolean; onPick: (p: Place) => void; onClose: () => void }) {
+export function PlacePicker({ title, here, near, onPick, onClose }: {
+  title: string; here?: boolean;
+  /** Matches near here are listed first */
+  near?: Place | null;
+  onPick: (p: Place) => void; onClose: () => void;
+}) {
   const t = useTheme();
   const inset = useSafeAreaInsets();
   const [text, setText] = useState('');
@@ -18,6 +24,11 @@ export function PlacePicker({ title, here, onPick, onClose }: { title: string; h
   const [locating, setLocating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const q = text.trim();
+  /** The text the search key was last pressed on */
+  const [sent, setSent] = useState('');
+  const submit = sent === q;
+  const [picking, setPicking] = useState(false);
+  const [lng, lat] = [near?.lng, near?.lat];
   // A slow answer must not change the trip after this closes
   const shown = useRef(true);
   useEffect(() => { shown.current = true; return () => { shown.current = false; }; }, []);
@@ -33,21 +44,28 @@ export function PlacePicker({ title, here, onPick, onClose }: { title: string; h
   };
 
   useEffect(() => {
-    if (q.length < 2) return;
+    if (q.length < MIN_QUERY) return;
     const ctl = new AbortController();
+    // Waits for a pause in typing, to keep requests to the free server few
     const timer = setTimeout(async () => {
       try {
-        const places = await searchPlaces(q, ctl.signal);
-        if (!ctl.signal.aborted) setAnswer({ q, places, error: null });
+        const r = await searchPlaces(q, { near: lng === undefined || lat === undefined ? null : [lng, lat], submit, signal: ctl.signal });
+        if (!ctl.signal.aborted) setAnswer({ q, submit, ...r, error: null });
       } catch (e) {
-        if (!ctl.signal.aborted) setAnswer({ q, places: [], error: explain(e) });
+        if (!ctl.signal.aborted) setAnswer({ q, submit, places: [], note: null, error: explain(e) });
       }
-    }, 350);
+    }, submit ? 0 : 350);
     return () => { clearTimeout(timer); ctl.abort(); };
-  }, [q]);
+  }, [q, submit, lng, lat]);
 
-  const active = q.length >= 2;
-  const waiting = active && answer?.q !== q;
+  const active = q.length >= MIN_QUERY;
+  const waiting = active && (answer?.q !== q || answer.submit !== submit);
+  const pick = async (found: Found) => {
+    if (picking) return;
+    setPicking(true);
+    const place = await withTimeZone(found);
+    if (shown.current) onPick(place);
+  };
   return (
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.sheet, paddingTop: inset.top + 12 }}>
@@ -57,7 +75,8 @@ export function PlacePicker({ title, here, onPick, onClose }: { title: string; h
         </View>
         <TextInput
           autoFocus autoCorrect={false} value={text} onChangeText={setText}
-          accessibilityLabel="City or town" placeholder="City or town, like Moab, UT" placeholderTextColor={t.mut}
+          returnKeyType="search" onSubmitEditing={() => setSent(q)} submitBehavior="submit"
+          accessibilityLabel="Address, city or place" placeholder="Address, city or place" placeholderTextColor={t.mut}
           style={[s.input, { color: t.ink, borderColor: t.line, backgroundColor: t.raise }]}
         />
         {here ? (
@@ -68,17 +87,24 @@ export function PlacePicker({ title, here, onPick, onClose }: { title: string; h
         ) : null}
         <FlatList
           data={active && answer ? answer.places : []}
-          keyExtractor={(p) => `${p.lat},${p.lng}`}
+          keyExtractor={(p, i) => `${p.lat},${p.lng},${i}`}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 16, paddingBottom: inset.bottom + 16 }}
-          ListHeaderComponent={waiting ? <ActivityIndicator color={t.act} style={{ padding: 12 }} /> : undefined}
+          ListHeaderComponent={waiting || picking ? <ActivityIndicator color={t.act} style={{ padding: 12 }} />
+            : active && answer?.note ? <Notice level={null}>{answer.note}</Notice> : undefined}
+          ListFooterComponent={active ? (
+            <View style={{ gap: 8, paddingTop: 12 }}>
+              {!submit && looksLikeAddress(q) ? <Btn quiet label="Look up this address" onPress={() => setSent(q)} /> : null}
+              <Txt size={13} muted>Search by Photon and the US Census. Map data © OpenStreetMap.</Txt>
+            </View>
+          ) : undefined}
           ListEmptyComponent={!active || waiting ? undefined : answer?.error ? <Notice level={2}>{answer.error}</Notice>
-            : <Txt muted>{`No US or Canadian town matches "${q}". Check the spelling, or search by town name only.`}</Txt>}
+            : <Txt muted>{`Nothing in the US or Canada matches "${q}". Check the spelling, or add the town and state.`}</Txt>}
           renderItem={({ item }) => (
-            <Pressable accessibilityRole="button" onPress={() => onPick(item)}
+            <Pressable accessibilityRole="button" onPress={() => void pick(item)}
               style={({ pressed }) => [s.item, { borderColor: t.line, backgroundColor: pressed ? t.raise : undefined }]}>
               <Txt size={17} weight={700}>{item.name}</Txt>
-              <Txt size={15} muted>{item.region}</Txt>
+              {item.detail ? <Txt size={15} muted>{item.detail}</Txt> : null}
             </Pressable>
           )}
         />

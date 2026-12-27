@@ -1,5 +1,6 @@
 import data from '../data/towns.json';
 import { distanceMi } from './geo';
+import { stateCode } from './states';
 import type { LngLat } from './types';
 import type { Matcher } from './corridor';
 
@@ -30,6 +31,23 @@ export function townNear(at: LngLat, maxMi = 30): string | null {
     }
   }
   return best && best[0];
+}
+
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f.]/g, '').toLowerCase().trim();
+
+/** Towns whose names start with what was typed, biggest first. Takes "Moab", "Moab, UT", "Moab UT" or "Moab, Utah". */
+export function searchTowns(query: string, max = 8): { name: string; region: string; lat: number; lng: number }[] {
+  let [name, state = ''] = query.split(',').map((s) => s.trim());
+  const words = name.split(/\s+/);
+  const tail = words[words.length - 1].toUpperCase();
+  if (!state && words.length > 1 && stateCode(tail)) { state = tail; name = words.slice(0, -1).join(' '); }
+  const want = plain(name);
+  const typed = state.replace(/\s*\d{5}.*$/, '');
+  const code = typed ? stateCode(typed.length === 2 ? typed.toUpperCase() : typed) : null;
+  if (want.length < 2) return [];
+  return rows.filter((r) => (!code || r[1] === code) && plain(r[0]).startsWith(want))
+    .sort((a, b) => Number(plain(b[0]) === want) - Number(plain(a[0]) === want) || b[4] - a[4])
+    .slice(0, max).map((r) => ({ name: r[0], region: r[1], lat: r[2], lng: r[3] }));
 }
 
 /** Largest town within `maxMi`, for suggesting a place to break up a long drive. */

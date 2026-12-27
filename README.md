@@ -1,9 +1,10 @@
 # Road Trip
 
-Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.3.
+Android app that colors a route by the weather forecast at the time you'd reach each part. This is version 0.5.4.
 
 ## Works now
-- Route between US or Canadian towns, with alternates, on a real map
+- Route between addresses, named places or towns in the US and Canada, with alternates, on a real map
+- **Address search:** suggestions as you type (from 3 characters). The search key or **Look up this address** also asks the US Census for a house number the map doesn't have. Without signal, towns built into the app are offered instead
 - Stops with a time at each, reordering, and suggested stops for long trips
 - Risk colors, weather and trip time for when you'd reach each part, including official US weather alerts
 - Saved trips that reopen with their last route and forecast when there's no signal
@@ -39,6 +40,9 @@ Expo Go won't run this app, because the map is a native module. Keep the folder 
 | `npm run typecheck`, `npm run lint` | Code checks |
 | `npm run web` | Browser preview of the screens |
 | `node scripts/build-towns.mjs` | Rebuild the town list |
+
+## Address search
+`src/services/places.ts` asks [Photon](https://photon.komoot.io) for suggestions, the [US Census Geocoder](https://geocoding.geo.census.gov/geocoder/) for exact US addresses, and Open-Meteo for the chosen place's time zone. No keys. Photon's public server is a demo for light use with no guarantees; don't point anything heavy at it. Don't use public Nominatim for suggestions: its policy forbids it. To add a keyed service, write another `Geocoder` there. Census positions are estimated along the street, so they can be a little off.
 
 ## Map places
 Explore reads OpenStreetMap through two free public Overpass servers (`src/services/overpass.ts`). It sends one search at a time for about 75 miles of road, waits as long as a server asks, and keeps results on the phone. A server that runs out of time answers normally with an empty list and a `remark`, which counts as not searched. Missing details are shown as "not listed", never as "no".

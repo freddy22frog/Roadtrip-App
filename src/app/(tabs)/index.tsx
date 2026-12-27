@@ -22,7 +22,7 @@ import { fuelFor } from '../../domain/vehicle';
 import { sendFile } from '../../services/files';
 import { type Option, type Trip, useTrip } from '../../trip';
 
-const label = (p: Place) => (p.region ? `${p.name}, ${p.region}` : p.name);
+const label = (p: Place) => (p.city ? `${p.name}, ${p.city}` : p.region ? `${p.name}, ${p.region}` : p.name);
 
 function whereIs(s: Segment, roads: { name: string; fromMi: number; toMi: number }[]): string {
   const a = townNear(s.pieces[0].at);
@@ -260,7 +260,7 @@ export default function TripScreen() {
       ) : null}
 
       {picking ? (
-        <PlacePicker title={picking === 'from' ? 'Start' : picking === 'to' ? 'Destination' : 'Add a stop'} here={picking === 'from'} onClose={() => setPicking(null)}
+        <PlacePicker title={picking === 'from' ? 'Start' : picking === 'to' ? 'Destination' : 'Add a stop'} here={picking === 'from'} near={picking === 'from' ? null : from} onClose={() => setPicking(null)}
           onPick={(p) => {
             if (picking === 'stop') {
               change(() => trip.setStops(addStop(from, to, stops, p)));

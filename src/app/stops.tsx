@@ -38,7 +38,7 @@ export default function Stops() {
           <View style={s.row}>
             <View style={{ flex: 1 }}>
               <Txt size={18} weight={700}>{name}</Txt>
-              <Txt size={14} muted>{x.detour ? 'Scenic detour' : `${x.place.region ? `${x.place.region}, ` : ''}${x.minutes ? `stay ${duration(x.minutes * 60)}` : 'no stay'}`}</Txt>
+              <Txt size={14} muted>{x.detour ? 'Scenic detour' : `${x.place.detail ? `${x.place.detail}, ` : x.place.region ? `${x.place.region}, ` : ''}${x.minutes ? `stay ${duration(x.minutes * 60)}` : 'no stay'}`}</Txt>
             </View>
             <IconBtn name="up" label={`Move ${name} earlier`} disabled={i === 0} onPress={() => shift(i - 1)} />
             <IconBtn name="down" label={`Move ${name} later`} disabled={i === groups.length - 1} onPress={() => shift(i + 1)} />
@@ -70,7 +70,7 @@ export default function Stops() {
       <Txt muted>{to ? `Destination: ${to.name}` : 'Destination not chosen yet'}</Txt>
       {stops.length ? <Txt size={14} muted>Trips with stops show one route. Overnight counts as 10 hours.</Txt> : null}
       {adding ? (
-        <PlacePicker title="Add a stop" onClose={() => setAdding(false)}
+        <PlacePicker title="Add a stop" near={from} onClose={() => setAdding(false)}
           onPick={(place) => { setStops((l) => addStop(from, to, l, place)); setAdding(false); }} />
       ) : null}
     </Screen>

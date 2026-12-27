@@ -217,7 +217,7 @@ export function useTowns(trip: Trip, option: Option | null, match: ReturnType<ty
       // A hotel stop is listed under its town, so the search covers the whole town and isn't repeated
       const near = known.map((t) => ({ t, d: distanceMi(t.at, spot) })).sort((a, b) => a.d - b.d)[0];
       if (near && near.d < 8) return { ...near.t, mi, overnight };
-      return { id: townId(spot), name: p.name.includes(',') ? townNear(spot, 15) ?? p.name : p.name, region: stateCode(p.region) ?? regionAt(spot) ?? p.region, at: spot, mi, overnight };
+      return { id: townId(spot), name: p.city ?? (p.name.includes(',') || p.detail ? townNear(spot, 15) ?? p.name : p.name), region: stateCode(p.region) ?? regionAt(spot) ?? p.region, at: spot, mi, overnight };
     };
     // A detour's points are only there to steer the route
     const own = stops.flatMap((s, i) => (s.detour ? [] : [make(s.place, route.stopMi[i] ?? 0, s.minutes >= OVERNIGHT_MIN)]));

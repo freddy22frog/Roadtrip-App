@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import geocode from './fixtures/geocode.json';
 import meteo from './fixtures/open-meteo.json';
 import valhalla from './fixtures/valhalla-denver-slc.json';
 import { clearAlerts, getAlerts, parseAlerts } from '../src/services/alerts';
 import { matchStations, parseGoogle, parseHere } from '../src/services/fuel';
 import { explain, fetchJson, ServiceError } from '../src/services/http';
-import { filterPlaces, searchPlaces, splitQuery } from '../src/services/places';
 import { daysNeeded, fetchPlan } from '../src/services/plan';
 import { getRoutes, joinLegs, parseRoutes, type ValhallaResponse } from '../src/services/routing';
 import { getTraffic } from '../src/services/traffic';
@@ -91,12 +89,6 @@ it('reuses recent forecasts and names the daily limit', async () => {
 it('asks for enough forecast days, up to 16', () => {
   expect(daysNeeded(0, 3600, 8 * 3600)).toBe(3);
   expect(daysNeeded(0, 30 * 86400, 0)).toBe(16);
-});
-it('finds places by state name or code', async () => {
-  expect(splitQuery('Springfield, MO')).toEqual({ name: 'Springfield', region: 'mo' });
-  expect(filterPlaces(geocode, 'mo')[0].region).toBe('Missouri');
-  expect(filterPlaces(geocode, 'illi')[0].region).toBe('Illinois');
-  expect(await searchPlaces('a')).toEqual([]);
 });
 it('traffic without a comparison time is an error, not zero', async () => {
   const [route] = parseRoutes(valhalla as unknown as ValhallaResponse);

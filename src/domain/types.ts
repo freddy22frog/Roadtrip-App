@@ -10,6 +10,9 @@ export type Place = {
   lat: number;
   lng: number;
   timeZone: string;
+  /** For an address or a named place: its town, and the second line shown under its name */
+  city?: string;
+  detail?: string;
 };
 
 export type RoadStretch = { name: string; fromMi: number; toMi: number };
