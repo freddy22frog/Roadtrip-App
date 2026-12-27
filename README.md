@@ -41,6 +41,8 @@ Explore reads OpenStreetMap through two free public Overpass servers (`src/servi
 
 Location is asked for only when someone taps the location button in Explore, **Potty Break** or **Use my location**, and only while the app is open. Use my location keeps the spot as that trip's start, so it's also in a shared trip file. The other two save nothing.
 
+Starting a new session? Read [docs/HANDOFF.md](docs/HANDOFF.md) first. Browser checks and Android build scripts are in `tools`.
+
 ## Layout
 - `src/domain`: risk, weather, timing and geography, with no app or network code
 - `src/services`: one file per outside service
