@@ -30,6 +30,24 @@ import { useAreaPrices, useChoices } from '../../explore';
 import { sendFile } from '../../services/files';
 import { type Option, type Trip, useTrip } from '../../trip';
 
+/** For a saved trip whose Google places are too old to keep */
+function RefreshRoute({ trip }: { trip: Trip }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const go = () => {
+    setBusy(true);
+    setProblem(null);
+    trip.refreshPlaces().then((ok) => { if (!ok) setProblem('Add your Google key in Settings, or choose the places again.'); }, (e) => setProblem(explain(e))).finally(() => setBusy(false));
+  };
+  return (
+    <Notice level={null}>
+      <Txt>This trip is over 30 days old, so its Google places need to be looked up again.</Txt>
+      {problem ? <Txt>{problem}</Txt> : null}
+      <Btn label="Refresh route" busy={busy} onPress={go} />
+    </Notice>
+  );
+}
+
 const label = (p: Place) => (p.city ? `${p.name}, ${p.city}` : p.region ? `${p.name}, ${p.region}` : p.name);
 
 function whereIs(s: Segment, roads: { name: string; fromMi: number; toMi: number }[]): string {
@@ -192,6 +210,7 @@ export default function TripScreen() {
             <Txt weight={600}>{option ? 'Updating forecast' : 'Finding routes and forecasts'}</Txt>
           </View>
         ) : null}
+        {trip.expired ? <RefreshRoute trip={trip} /> : null}
         {trip.error ? (
           <Notice level={2}><Txt>{explain(trip.error)}</Txt>{splits.length ? <Btn label={`Add ${splits.length === 1 ? 'a stop' : 'stops'} in ${splits.map((x) => x.place.name).join(', ')}`} onPress={addSplits} /> : tooFar ? null : <Btn quiet label="Try again" onPress={trip.retry} />}</Notice>
         ) : null}

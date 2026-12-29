@@ -13,6 +13,8 @@ export type Place = {
   /** For an address or a named place: its town, and the second line shown under its name */
   city?: string;
   detail?: string;
+  /** For a place Google found: its ID, which may be kept, and when its position was looked up */
+  google?: { id: string; at: number };
 };
 
 export type RoadStretch = { name: string; fromMi: number; toMi: number };

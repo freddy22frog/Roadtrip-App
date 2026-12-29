@@ -18,7 +18,7 @@ export default function Keys() {
   return (
     <Screen title="Google, traffic and gas price keys">
       <Txt muted>Optional. Each service gives you a key when you sign up on its site. Keys are stored only on this phone.</Txt>
-      <Section title="Google" note="Adds Google's traffic delay to your trip and a Google details button on places. Use a key limited to Places API (New) and Routes API. These requests can count toward a paid limit, so set daily caps in Google Cloud.">
+      <Section title="Google" note="Adds Google place search, Google's traffic delay to your trip and a Google details button on places. Use a key limited to Places API (New) and Routes API. These requests can count toward a paid limit, so set daily caps in Google Cloud.">
         <KeyField name="google" label="Google key" />
       </Section>
       <TrafficCheck />

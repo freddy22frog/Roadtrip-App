@@ -44,7 +44,8 @@ export const makeBackup = (trips: SavedTrip[], vehicles: Vehicle[], now: number)
 export const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const isPlace = (p: Place | undefined) =>
   !!p && typeof p.name === 'string' && typeof p.region === 'string' && num(p.lat) && num(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && validZone(p.timeZone)
-  && [p.city, p.detail].every((x) => x === undefined || typeof x === 'string');
+  && [p.city, p.detail].every((x) => x === undefined || typeof x === 'string')
+  && (p.google === undefined || (typeof p.google?.id === 'string' && num(p.google.at)));
 export function validZone(z: unknown): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: z as string });

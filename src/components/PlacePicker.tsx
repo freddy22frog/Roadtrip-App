@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { completeAddress, looksLikeAddress } from '../domain/address';
+import { expired, googlePick } from '../domain/googlePlaces';
+import { newId } from '../domain/trips';
+import { googlePosition, googleSuggest, type Suggestion } from '../services/google';
+import { getKey } from '../services/keys';
 import { distanceMi } from '../domain/geo';
 import { explain } from '../services/http';
 import { placeHere, WHERE_PROBLEM, whereAmI } from '../services/location';
@@ -12,6 +16,8 @@ import { useTheme } from '../theme';
 import { useTrip } from '../trip';
 import { PickMap } from './PickMap';
 import { Btn, IconBtn, Notice, Txt } from './ui';
+
+const nowSec = () => Math.floor(Date.now() / 1000);
 
 /** Places picked before, newest first. They stay on this phone. */
 const RECENT = 'recent';
@@ -64,8 +70,48 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
     else setProblem('problem' in w ? WHERE_PROBLEM[w.problem] : "You're outside the US and Canada, so routes can't start here.");
   };
 
+  // With a services key in Settings, Google suggests places. The free search takes over if it can't.
+  const [google, setGoogle] = useState<string | null>(null);
+  useEffect(() => { void getKey('google').then((k) => { if (shown.current) setGoogle(k); }); }, []);
+  const session = useRef('');
+  const [suggested, setSuggested] = useState<{ q: string; list: Suggestion[]; failed: unknown } | null>(null);
+  const useGoogle = !!google && suggested?.failed == null;
   useEffect(() => {
-    if (q.length < MIN_QUERY) return;
+    if (!google || q.length < MIN_QUERY) return;
+    const ctl = new AbortController();
+    // A longer pause than the free search, since each of these counts toward a daily limit
+    const timer = setTimeout(async () => {
+      session.current ||= newId();
+      try {
+        const list = await googleSuggest(q, lng === undefined || lat === undefined ? null : [lng, lat], session.current, google, ctl.signal);
+        if (!ctl.signal.aborted) setSuggested({ q, list, failed: null });
+      } catch (e) {
+        if (!ctl.signal.aborted) setSuggested({ q, list: [], failed: e });
+      }
+    }, 600);
+    return () => { clearTimeout(timer); ctl.abort(); };
+  }, [google, q, lng, lat]);
+  const chooseSuggestion = async (s: Suggestion) => {
+    if (picking || !google) return;
+    setPicking(true);
+    setProblem(null);
+    try {
+      const at = await googlePosition(s.placeId, google, session.current);
+      session.current = '';
+      const found = googlePick(q, s.placeId, at, nowSec());
+      if (!found) throw new Error('outside');
+      const place = await withTimeZone({ ...found, detail: found.region });
+      void save(RECENT, [place, ...recent.filter((x) => !sameSpot(x, place))].slice(0, 5)).catch(() => {});
+      if (shown.current) onPick(place);
+    } catch (e) {
+      if (!shown.current) return;
+      setPicking(false);
+      setProblem(e instanceof Error && e.message === 'outside' ? 'Routes only cover the US and Canada.' : explain(e));
+    }
+  };
+
+  useEffect(() => {
+    if (useGoogle || q.length < MIN_QUERY) return;
     const ctl = new AbortController();
     // Waits for a pause in typing, to keep requests to the free server few
     const timer = setTimeout(async () => {
@@ -77,7 +123,7 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
       }
     }, submit ? 0 : 350);
     return () => { clearTimeout(timer); ctl.abort(); };
-  }, [q, submit, lng, lat]);
+  }, [useGoogle, q, submit, lng, lat]);
 
   // A finished address is looked up after a longer pause, without needing the search key
   useEffect(() => {
@@ -87,12 +133,13 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
   }, [q]);
 
   const [recent, setRecent] = useState<Place[]>([]);
-  useEffect(() => { void load<Place[]>(RECENT).then((l) => { if (shown.current && Array.isArray(l)) setRecent(l); }); }, []);
+  useEffect(() => { void load<Place[]>(RECENT).then((l) => { if (shown.current && Array.isArray(l)) setRecent(l.filter((x) => !expired(x, nowSec()))); }); }, []);
   // Towns in the app answer at once, while the services are asked
   const local = useMemo(() => (q.length >= 2 && !looksLikeAddress(q) ? savedTowns(q) : []), [q]);
 
   const active = q.length >= MIN_QUERY;
-  const waiting = active && (answer?.q !== q || answer.submit !== submit);
+  const waiting = active && (useGoogle ? suggested?.q !== q : answer?.q !== q || answer.submit !== submit);
+  const suggestions = active && useGoogle && suggested ? suggested.list : null;
   const results: (Found | Place)[] = !q ? recent : answer?.q === q ? answer.places : local.length ? local : active ? answer?.places ?? [] : [];
   const choose = async (p: Found | Place) => {
     if (picking) return;
@@ -143,12 +190,31 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
             {problem ? <Notice level={2}>{problem}</Notice> : <Txt size={14} muted>This spot is saved as the trip&apos;s start, and is included if you share the trip.</Txt>}
           </View>
         ) : null}
-        <FlatList
+        {problem && !here ? <View style={{ paddingHorizontal: 16, paddingTop: 12 }}><Notice level={2}>{problem}</Notice></View> : null}
+        {suggestions ? (
+          <FlatList
+            data={suggestions}
+            keyExtractor={(x) => x.placeId}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: 16, paddingBottom: inset.bottom + 16 }}
+            ListEmptyComponent={waiting ? undefined : <Txt muted>{`Nothing in the US or Canada matches "${q}".`}</Txt>}
+            ListFooterComponent={<Txt size={13} muted style={{ paddingTop: 12 }}>Google Maps</Txt>}
+            renderItem={({ item }) => (
+              <Pressable accessibilityRole="button" onPress={() => void chooseSuggestion(item)}
+                style={({ pressed }) => [s.item, { borderColor: t.line, backgroundColor: pressed ? t.raise : undefined }]}>
+                <View style={{ flex: 1 }}>
+                  <Txt size={17} weight={700}>{item.main}</Txt>
+                  {item.secondary ? <Txt size={15} muted>{item.secondary}</Txt> : null}
+                </View>
+              </Pressable>
+            )}
+          />
+        ) : <FlatList
           data={results}
           keyExtractor={(p, i) => `${p.lat},${p.lng},${i}`}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 16, paddingBottom: inset.bottom + 16 }}
-          ListHeaderComponent={!q ? (recent.length ? <Txt size={15} weight={700} muted>Recent</Txt> : undefined)
+          ListHeaderComponent={google && suggested?.failed != null ? <Notice level={null}>{`${explain(suggested.failed)} Using the free search instead.`}</Notice> : !q ? (recent.length ? <Txt size={15} weight={700} muted>Recent</Txt> : undefined)
             : answer?.q === q && answer.note ? <Notice level={null}>{answer.note}</Notice> : undefined}
           ListEmptyComponent={!active || waiting ? undefined : answer?.error ? <Notice level={2}>{answer.error}</Notice>
             : <Txt muted>{`Nothing in the US or Canada matches "${q}". Check the spelling, or add the town and state.`}</Txt>}
@@ -166,7 +232,7 @@ export function PlacePicker({ title, here, near, onPick, onClose }: {
               </Pressable>
             );
           }}
-        />
+        />}
       </KeyboardAvoidingView>
       )}
     </Modal>

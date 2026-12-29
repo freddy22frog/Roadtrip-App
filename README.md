@@ -30,6 +30,7 @@ An Android app that colors your route by the weather you'll meet **at the time y
 - **Hold the map** to add a stop, check rates or search around a spot, with results on the map
 - **Choose on map** when picking a start, destination or stop
 - **Radar** on the trip map, live with a one-hour loop
+- **With your own Google key**: Google place search, traffic delay and place details
 - **Send to Maps/Waze** for turn-by-turn directions, which choose their own roads
 - **Share and back up** trips as files
 

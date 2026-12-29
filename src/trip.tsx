@@ -9,7 +9,8 @@ import { clearAlerts, getAlerts } from './services/alerts';
 import { getKey } from './services/keys';
 import { daysNeeded, fetchPlan, fetchWeather, type PlannedRoute } from './services/plan';
 import { load, remove, save } from './services/store';
-import { googleDelay } from './services/google';
+import { googleDelay, googlePosition } from './services/google';
+import { forgetPlan, planExpired } from './domain/googlePlaces';
 import { getTraffic } from './services/traffic';
 
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -91,7 +92,8 @@ function useTripState() {
   /** Applies a change and fetches only what that change needs. */
   const apply = useCallback((next: Draft, have: Loaded | null) => {
     setPlan(next);
-    if (!complete(next)) {
+    // A position Google gave too long ago can't be routed with until it's looked up again
+    if (!complete(next) || planExpired(next, nowSec())) {
       job.current?.abort();
       setLoading(false);
       setLoaded(null);
@@ -123,12 +125,24 @@ function useTripState() {
         load<SavedTrip[]>('trips'), load<Vehicle[]>('vehicles'), load<{ plan: Draft; openId: string | null }>('current'), load<Snapshot>('snap:current'),
       ]);
       if (!live) return;
-      if (t) setTrips(t);
+      // Positions Google gave more than 30 days ago are dropped, with the routes made from them
+      const now = nowSec();
+      if (t) {
+        const kept = t.map((x) => forgetPlan(x, now));
+        setTrips(kept);
+        const old = kept.filter((x, i) => x !== t[i]);
+        if (old.length) {
+          quiet(save('trips', kept));
+          for (const x of old) quiet(remove(`snap:${x.id}`));
+        }
+      }
       if (v?.length) setVehicles(v);
       if (c) {
         setOpenId(c.openId);
-        if (complete(c.plan)) show(c.plan, s);
-        else setPlan((p) => ({ ...c.plan, depart: Math.max(c.plan.depart, p.depart) }));
+        const mine = forgetPlan(c.plan, now);
+        if (mine !== c.plan) quiet(remove('snap:current'));
+        if (complete(mine)) show(mine, mine === c.plan ? s : null);
+        else setPlan((p) => ({ ...mine, depart: Math.max(mine.depart, p.depart) }));
       }
       setReady(true);
     })();
@@ -232,6 +246,25 @@ function useTripState() {
 
   return {
     ready, plan, vehicle, vehicles, trips, open, dirty, saveFailed,
+    /** A place Google found is over 30 days old, so there's no route until it's looked up again */
+    expired: planExpired(plan, checkedNow),
+    /** Looks those places up again by their IDs. False without a key. */
+    refreshPlaces: async (): Promise<boolean> => {
+      const key = await getKey('google');
+      if (!key || !complete(plan)) return false;
+      const again = async (p: Place): Promise<Place> => {
+        if (!p.google) return p;
+        const [lng, lat] = await googlePosition(p.google.id, key);
+        return { ...p, lat, lng, google: { id: p.google.id, at: nowSec() } };
+      };
+      const next: TripPlan = {
+        ...plan, from: await again(plan.from), to: await again(plan.to),
+        stops: await Promise.all(plan.stops.map(async (x) => ({ ...x, place: await again(x.place) }))),
+      };
+      if (open) putTrips(trips.map((x) => (x.id === open.id ? { ...x, from: next.from, to: next.to, stops: next.stops, updatedAt: nowSec() } : x)));
+      apply(next, null);
+      return true;
+    },
     loading, error, options, routes, index, traffic: trafficNow, alerts: alertState,
     fetchedAt: loaded?.fetchedAt ?? null,
     setPlaces: (from: Place | null, to: Place | null, list = plan.stops) => apply({ ...plan, from, to, stops: list, routeIndex: 0 }, loaded),

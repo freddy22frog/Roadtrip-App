@@ -18,7 +18,7 @@ The app asks these services directly, so each one sees your IP address and what 
 | Photon (komoot) | What you type in place search, and your start's position to rank matches |
 | US Census Geocoder | Street addresses you search |
 | Overpass servers | The stretch of road or the spot being searched |
-| Google Places and Routes (only with your own key) | The route, departure time, and names and positions of places you ask details about |
+| Google Places and Routes (only with your own key) | What you type in place search, the route, departure time, and names and positions of places you ask details about |
 | TomTom, EIA, HERE (only with your own key) | The route or area being checked |
 
 ## Location

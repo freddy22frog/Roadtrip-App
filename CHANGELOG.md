@@ -4,7 +4,8 @@
 
 - The map is now Google's
 - Radar on the trip map, with a loop of the last hour
-- With your own Google key: traffic delay, and Google details on places in Explore
+- With your own Google key: Google place search, traffic delay, and Google details on places in Explore
+- A saved trip with a Google-found place asks to **Refresh route** after 30 days
 - Signed with a new private key, so this one needs a backup, an uninstall and a restore
 
 - Forecasts use NOAA's higher-resolution NBM and RRFS models in the US

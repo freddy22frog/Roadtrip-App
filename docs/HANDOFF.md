@@ -3,10 +3,9 @@
 Written December 27, 2026. Read this first, then only the files you need. Update it when you finish a version.
 
 ## Where things stand
-**0.7.0** (December 29, 2026) moves the phone map to Google's (`react-native-maps`; dots are clustered in `components/clusters.ts`, markers go through `Stamp.tsx`), adds live radar with a one-hour loop (`RadarBar.tsx`), and, with a Google key in Settings, traffic delay and **Google details** on Explore places (`services/google.ts`). Signed with the new private key. **Nothing Google has been seen working on a real phone**: check the map and its night colors, dots and weather labels, panels and the Google logo, radar, and both key features.
+**0.7.0** (December 29, 2026) moves the phone map to Google's (`react-native-maps`; dots are clustered in `components/clusters.ts`, markers go through `Stamp.tsx`), adds live radar with a one-hour loop (`RadarBar.tsx`), and, with a Google key in Settings, Google place search, traffic delay and **Google details** on Explore places (`services/google.ts`). Signed with the new private key. **Nothing Google has been seen working on a real phone**: check the map and its night colors, dots and weather labels, panels and the Google logo, radar, and both key features.
 
 Still to build:
-- **Google search** in the place picker. Waiting on the owner: trips store a place's name and position for good, and Google's terms allow keeping neither its names nor, past 30 days, its positions.
 - Radar v2: HRRR forecast scrubbing with a "you'd be here" dot.
 - Google details in the held-spot panel.
 
@@ -49,6 +48,7 @@ The owner found 0.5.4's search clunky next to Google Maps, and it had lost small
 
 ## Decisions already made
 - **Hybrid with Google** (December 29, 2026, replaces "free services only, no payment card"). The phone map is Google's. Google search, place details and traffic are added as extras. Valhalla routes, Open-Meteo forecasts and NWS alerts stay, so saved and shared trips keep working.
+  - Owner's choice for saved trips: a Google-found place keeps its ID, and its position for 30 days (`domain/googlePlaces.ts`); then **Refresh route** looks it up again. Its name is what was typed plus the town, never Google's.
   - Google content is never shown on a non-Google map (so not on the browser preview with real data) and is not stored beyond Google's limits.
   - **Other users only get the map**: its key (Android map key: Maps SDK only, this package and signing key) is built in from `GOOGLE_MAPS_ANDROID_KEY`. Search, details and traffic need a services key typed into Settings (the Google key field), restricted to Places API (New) and Routes API. Without it the free services do those jobs. **Never build the services key into the app.** REST calls send `X-Android-Package` and `X-Android-Cert`.
   - Daily caps: Autocomplete 300, each other Places request type 30, Routes 30, matrix elements 30. Debounce, use session tokens, ask for the fewest fields. No Google Weather or Geolocation.

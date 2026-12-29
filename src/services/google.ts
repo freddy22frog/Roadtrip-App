@@ -123,3 +123,34 @@ export async function googlePlace(name: string, at: LngLat, key: string, signal?
   places.set(id, info);
   return info;
 }
+
+export type Suggestion = { placeId: string; main: string; secondary: string };
+type Prediction = { placePrediction?: { placeId?: string; structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } } } };
+
+export const parseSuggestions = (r: { suggestions?: Prediction[] }): Suggestion[] =>
+  (r.suggestions ?? []).flatMap(({ placePrediction: p }) => {
+    const main = p?.structuredFormat?.mainText?.text;
+    return p?.placeId && main ? [{ placeId: p.placeId, main, secondary: p.structuredFormat?.secondaryText?.text ?? '' }] : [];
+  });
+
+/** Suggestions while typing. The session ties them to the one place then looked up, which Google bills as one search. */
+export async function googleSuggest(input: string, near: LngLat | null, session: string, key: string, signal?: AbortSignal): Promise<Suggestion[]> {
+  return parseSuggestions(await fetchJson('Google', 'https://places.googleapis.com/v1/places:autocomplete', {
+    method: 'POST',
+    headers: googleHeaders(key, 'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat'),
+    body: JSON.stringify({
+      input, sessionToken: session, includedRegionCodes: ['us', 'ca'],
+      ...(near ? { locationBias: { circle: { center: { latitude: near[1], longitude: near[0] }, radius: 50000 } } } : {}),
+    }),
+  }, 8000, signal));
+}
+
+/** Where a place is now. Only its position is asked for, which is the cheapest request. */
+export async function googlePosition(placeId: string, key: string, session?: string): Promise<LngLat> {
+  const r = await fetchJson<{ location?: { latitude?: number; longitude?: number } }>('Google',
+    `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}${session ? `?sessionToken=${encodeURIComponent(session)}` : ''}`,
+    { headers: googleHeaders(key, 'location') }, 10000);
+  const { latitude, longitude } = r.location ?? {};
+  if (latitude === undefined || longitude === undefined) throw new ServiceError('data', 'Google');
+  return [longitude, latitude];
+}
