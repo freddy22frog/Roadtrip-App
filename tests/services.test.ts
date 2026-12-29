@@ -154,7 +154,7 @@ describe('US forecast models', () => {
     expect(urls(f)[0]).toContain('latitude=41.305,51.510&longitude=-105.588,-0.130');
     expect(urls(f)[0]).toContain('models=ncep_nbm_conus,ncep_rrfs_conus,best_match');
     for (const x of [us, uk]) {
-      for (const k of ['temp', 'rain', 'snow', 'code', 'vis', 'gust', 'freeze'] as const) expect(x[k].every((v) => v !== null)).toBe(true);
+      for (const k of ['temp', 'rain', 'snow', 'code', 'vis', 'gust', 'freeze'] as const) expect(x[k]!.every((v) => v !== null)).toBe(true);
     }
     expect(us.elev).toBeGreaterThan(6000);
   });
