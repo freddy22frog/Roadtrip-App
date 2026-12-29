@@ -21,6 +21,8 @@ export const MAX_FILE_CHARS = 25_000_000;
 const COLUMNS = ['temp', 'soil', 'rain', 'snow', 'precip', 'code', 'vis', 'gust', 'cape'] as const;
 
 const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
+const trim = <K extends string>(from: { [P in K]?: (number | null)[] }, keys: readonly K[]) =>
+  Object.fromEntries(keys.map((k) => [k, from[k]!.map((n) => (n === null ? null : round(n, 3)))]));
 
 /** One trip to send to someone. An older app version still reads it as a backup holding one trip. */
 export function makeShare(trip: SavedTrip, vehicle: Vehicle, forecast: TripForecast | null, now: number): string {
@@ -29,7 +31,7 @@ export function makeShare(trip: SavedTrip, vehicle: Vehicle, forecast: TripForec
   const small = forecast && {
     ...forecast,
     route: { ...forecast.route, coords: forecast.route.coords.map(([x, y]) => [round(x, 5), round(y, 5)]), mi: forecast.route.mi.map((n) => round(n, 3)), sec: forecast.route.sec.map((n) => round(n, 1)) },
-    forecasts: forecast.forecasts.map((f) => f && { ...f, ...Object.fromEntries(COLUMNS.map((k) => [k, f[k].map((n) => (n === null ? null : round(n, 3)))])) }),
+    forecasts: forecast.forecasts.map((f) => f && { ...f, ...trim(f, COLUMNS), ...(f.freeze ? trim(f, ['freeze']) : {}) }),
   };
   return JSON.stringify({ ...makeBackup([{ ...mine, routeIndex: forecast ? 0 : mine.routeIndex }], [vehicle], now), kind: 'trip', forecast: small });
 }
@@ -50,11 +52,13 @@ function readRoute(r: Route | undefined, stops: number): Route | null {
 function goodForecast(f: Forecast | null): boolean {
   if (f === null) return true;
   const n = f?.time?.length;
+  const column = (v: unknown, length: number) => Array.isArray(v) && v.length === length && v.every((x) => x === null || num(x));
   return !!n && n <= 500 && validZone(f.timeZone) && nums(f.time, n)
-    && COLUMNS.every((k) => Array.isArray(f[k]) && f[k].length === n && f[k].every((x) => x === null || num(x)));
+    && COLUMNS.every((k) => column(f[k], n))
+    && (f.freeze === undefined || column(f.freeze, n)) && (f.elev === undefined || num(f.elev));
 }
 const goodAlert = (a: OfficialAlert) =>
-  !!a && [a.id, a.event, a.headline, a.instruction].every((x) => typeof x === 'string') && [1, 2, 3].includes(a.level) && num(a.start) && num(a.end);
+  !!a && [a.id, a.event, a.headline, a.instruction].every((x) => typeof x === 'string') && [1, 2, 3].includes(a.level) && num(a.start) && num(a.end) && (a.area === undefined || typeof a.area === 'string');
 
 function readForecast(f: TripForecast | null | undefined, trip: SavedTrip): TripForecast | null {
   const route = readRoute(f?.route, trip.stops.length);

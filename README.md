@@ -39,7 +39,7 @@ Expo SDK 58, React Native 0.88, Expo Router, TypeScript and MapLibre. No server 
 
 | For | Service | Key |
 |---|---|---|
-| Forecast | [Open-Meteo](https://open-meteo.com) (free for non-commercial use, CC BY 4.0) | none |
+| Forecast | [Open-Meteo](https://open-meteo.com) (free for non-commercial use, CC BY 4.0), using NOAA NBM and RRFS in the US | none |
 | Official alerts | US National Weather Service | none |
 | Routes | Valhalla server run by FOSSGIS | none |
 | Map | [OpenFreeMap](https://openfreemap.org), © OpenStreetMap contributors | none |

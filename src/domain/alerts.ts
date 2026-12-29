@@ -1,7 +1,7 @@
 import type { OfficialAlert } from './types';
 
 /** Alerts that don't affect driving */
-const NOT_ROAD = /marine|surf|rip current|craft|gale|seas\b|beach|tsunami|air quality|fire weather|red flag|spray|low water|hydrologic|\btest\b/i;
+const NOT_ROAD = /marine|surf|rip current|craft|gale|seas\b|beach|tsunami|air quality|fire weather|red flag|spray|low water|hydrologic|\btest\b|\bfreeze (warning|watch)\b|\bfrost advisory\b/i;
 const RED = /^(tornado|severe thunderstorm|flash flood) warning$|emergency/i;
 
 /** Red for the approved list and anything the Weather Service marks extreme. The rest is our mapping. */

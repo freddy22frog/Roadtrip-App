@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Forecasts use NOAA's higher-resolution NBM and RRFS models in the US
+- Official alerts take fewer requests, and show their headline, area and start time
+- Freeze and frost notices no longer raise the road risk
+
 ## 0.6.0
 
 - Settings is now in the bottom menu

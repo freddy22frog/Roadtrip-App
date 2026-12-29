@@ -29,7 +29,6 @@ export function conditionsAt(f: Forecast, t: number): Conditions {
     return x === null || y === null ? null : x + (y - x) * u;
   };
   const end = (v: (number | null)[]) => v[b] ?? null;
-
   const temp = mix(f.temp);
   const rain = end(f.rain);
   const snow = end(f.snow);
@@ -54,7 +53,9 @@ export function conditionsAt(f: Forecast, t: number): Conditions {
     wet += f.rain[i] ?? 0;
     snowed += f.snow[i] ?? 0;
   }
-  const ice = has(FREEZING) || (surface !== null && surface <= 32 && (wet >= 0.02 || snowed >= 0.5));
+  // Past the days with a ground temperature, air that freezes at or below this ground counts too
+  const frozenAir = mix(f.soil) === null && f.elev !== undefined && (f.freeze?.[b] ?? null) !== null && f.freeze![b]! <= f.elev;
+  const ice = has(FREEZING) || (((surface !== null && surface <= 32) || frozenAir) && (wet >= 0.02 || snowed >= 0.5));
 
   return {
     temp, rain, snow, vis, gust, storm, hail: has(HAIL), ice,

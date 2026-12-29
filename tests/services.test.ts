@@ -1,5 +1,8 @@
+import { conditionsAt } from '../src/domain/weather';
+import { activeAlerts } from '../src/domain/alerts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import meteo from './fixtures/open-meteo.json';
+import batch from './fixtures/open-meteo-batch.json';
 import valhalla from './fixtures/valhalla-denver-slc.json';
 import { clearAlerts, getAlerts, parseAlerts } from '../src/services/alerts';
 import { matchStations, parseGoogle, parseHere } from '../src/services/fuel';
@@ -136,4 +139,111 @@ describe('official alerts', () => {
     vi.stubGlobal('fetch', reply({}, 503));
     expect(await kind(getAlerts([[-105, 40]]))).toBe('server');
   });
+});
+
+describe('US forecast models', () => {
+  const points: [number, number][] = [[-105.588, 41.305], [-0.13, 51.51]];
+  const urls = (f: { mock: { calls: unknown[][] } }) => f.mock.calls.map((c) => c[0] as string);
+
+  it('asks for every point in one request and reads a list answer', async () => {
+    clearForecasts();
+    const f = reply(batch);
+    vi.stubGlobal('fetch', f);
+    const [us, uk] = await getForecasts(points, 1);
+    expect(urls(f)).toHaveLength(1);
+    expect(urls(f)[0]).toContain('latitude=41.305,51.510&longitude=-105.588,-0.130');
+    expect(urls(f)[0]).toContain('models=ncep_nbm_conus,ncep_rrfs_conus,best_match');
+    for (const x of [us, uk]) {
+      for (const k of ['temp', 'rain', 'snow', 'code', 'vis', 'gust', 'freeze'] as const) expect(x[k].every((v) => v !== null)).toBe(true);
+    }
+    expect(us.elev).toBeGreaterThan(6000);
+  });
+  it('takes temperature from NBM and snow from RRFS, filling gaps from the default model', () => {
+    const p = {
+      timezone: 'America/Denver', elevation: 1000,
+      hourly_units: { visibility_ncep_rrfs_conus: 'ft', freezing_level_height_ncep_rrfs_conus: 'ft', visibility_ncep_nbm_conus: 'undefined' },
+      hourly: {
+        time: [0, 3600],
+        temperature_2m_ncep_nbm_conus: [30, null], temperature_2m_ncep_rrfs_conus: [33, 34], temperature_2m_best_match: [36, 37],
+        snowfall_ncep_nbm_conus: [0.1, 0.1], snowfall_ncep_rrfs_conus: [0.4, null], snowfall_best_match: [0, 0],
+        visibility_ncep_rrfs_conus: [5280, null], visibility_best_match: [52800, 26400],
+      },
+    };
+    const f = parsePoint(p as unknown as OpenMeteoPoint);
+    expect(f.temp).toEqual([30, 34]);
+    expect(f.snow).toEqual([0.4, 0.1]);
+    expect(f.vis).toEqual([1, 5]);
+    expect(f.gust).toEqual([null, null]);
+  });
+  it('reads a single point answered as an object', async () => {
+    clearForecasts();
+    vi.stubGlobal('fetch', reply((batch as unknown[])[0]));
+    const [f] = await getForecasts([points[0]], 1);
+    const c = conditionsAt(f, f.time[3]);
+    expect(c.incomplete).toBe(false);
+    expect([c.temp, c.gust, c.vis, c.snow].every((v) => typeof v === 'number')).toBe(true);
+  });
+  it('falls back to the default models if a US model is refused', async () => {
+    clearForecasts();
+    const f = vi.fn(async (u: string) => (u.includes('models=') ? new Response('{"error":true}', { status: 400 }) : new Response(JSON.stringify(meteo[0]))));
+    vi.stubGlobal('fetch', f);
+    expect(await getForecasts([points[0]], 3)).toHaveLength(1);
+    expect(urls(f)).toHaveLength(2);
+    expect(urls(f)[1]).not.toContain('models=');
+  });
+  it('splits long routes and drops to the default models to stay under the minute limit', async () => {
+    clearForecasts();
+    const f = vi.fn(async (u: string) => {
+      const n = new URL(u).searchParams.get('latitude')!.split(',').length;
+      return new Response(JSON.stringify(Array(n).fill(meteo[0])));
+    });
+    vi.stubGlobal('fetch', f);
+    const long = Array.from({ length: 200 }, (_, i): [number, number] => [-120 + i * 0.2, 40]);
+    expect(await getForecasts(long, 3)).toHaveLength(200);
+    expect(urls(f).map((u) => [new URL(u).searchParams.get('latitude')!.split(',').length, u.includes('models=')])).toEqual([[45, true], [45, true], [45, true], [45, false], [20, false]]);
+  });
+});
+
+describe('official alerts along a route', () => {
+  const props = { id: 'x', event: 'Winter Storm Warning', severity: 'Severe', status: 'Actual', ends: '2099-01-01T00:00:00Z', geocode: { UGC: ['WYZ001'] } };
+  const json = (features: object[]) => new Response(JSON.stringify({ features }));
+  const laramie: [number, number] = [-105.59, 41.31];
+  const kansas: [number, number] = [-98.3, 38.5];
+
+  it('asks the states once and then only the points in a state with a road alert', async () => {
+    clearAlerts();
+    const f = vi.fn(async (u: string, _init?: RequestInit) => json(u.includes('area=') || u.includes('point=41') ? [{ properties: props }] : []));
+    vi.stubGlobal('fetch', f);
+    const found = await getAlerts([laramie, kansas]);
+    expect(found[0]?.map((a) => a.event)).toEqual(['Winter Storm Warning']);
+    expect(found[1]).toEqual([]);
+    expect(f.mock.calls.map((c) => c[0]!.split('?')[1])).toEqual([expect.stringMatching(/^area=.*KS.*WY/), 'point=41.3100,-105.5900']);
+    expect((f.mock.calls[0][1]?.headers as Record<string, string>)['User-Agent']).toContain('RoadTripWeatherApp');
+    await getAlerts([laramie, kansas]);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+  it('checks each point when the state request fails', async () => {
+    clearAlerts();
+    const f = vi.fn(async (u: string) => (u.includes('area=') ? new Response('{}', { status: 500 }) : json([])));
+    vi.stubGlobal('fetch', f);
+    expect(await getAlerts([laramie, kansas])).toEqual([[], []]);
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+  it('drops repeats and cancellations, keeps area and short headline, and ends on time', () => {
+    const feature = (p: object) => ({ properties: { ...props, ...p } });
+    const list = parseAlerts({ features: [
+      feature({ areaDesc: 'Laramie Valley', parameters: { NWSheadline: ['WINTER STORM WARNING IN EFFECT'] }, onset: '2098-12-31T00:00:00Z' }),
+      feature({}), feature({ id: 'y', messageType: 'Cancel' }), feature({ id: 'z', event: 'Freeze Warning' }),
+    ] });
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ area: 'Laramie Valley', headline: 'WINTER STORM WARNING IN EFFECT' });
+    expect(activeAlerts([...list, { ...list[0], id: 'w' }], list[0].start)).toHaveLength(1);
+    expect(activeAlerts(list, list[0].end)).toEqual([]);
+  });
+});
+
+it('counts air freezing at the ground as ice risk only where ground temperature is missing', () => {
+  const f = parsePoint({ timezone: 'America/Denver', elevation: 2000, hourly_units: { freezing_level_height: 'ft' }, hourly: { time: [0, 3600], temperature_2m: [34, 34], rain: [0.05, 0.05], freezing_level_height: [6000, 6000] } } as unknown as OpenMeteoPoint);
+  expect(conditionsAt(f, 1800).ice).toBe(true);
+  expect(conditionsAt({ ...f, soil: [40, 40] }, 1800).ice).toBe(false);
 });

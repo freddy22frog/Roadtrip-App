@@ -498,7 +498,9 @@ function SegmentDetail({ seg, place, alerts, onBack }: { seg: Segment; alerts: T
       {official.map((x) => (
         <Notice key={x.id} level={x.level}>
           <Txt weight={700}>{x.event}</Txt>
-          <Txt size={15}>{`National Weather Service, until ${weekday(x.end, first.timeZone)} ${clock(x.end, first.timeZone)}${x.end < last.eta ? ', before you finish this stretch' : ''}.`}</Txt>
+          <Txt size={15}>{`National Weather Service, ${x.start ? `from ${weekday(x.start, first.timeZone)} ${clock(x.start, first.timeZone)} ` : ''}until ${weekday(x.end, first.timeZone)} ${clock(x.end, first.timeZone)}${x.end < last.eta ? ', before you finish this stretch' : ''}.`}</Txt>
+          {x.headline !== x.event ? <Txt size={15} numberOfLines={3}>{x.headline}</Txt> : null}
+          {x.area ? <Txt size={14} muted numberOfLines={3}>{x.area}</Txt> : null}
           {x.instruction ? <Txt size={15}>{x.instruction}</Txt> : null}
         </Notice>
       ))}

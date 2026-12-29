@@ -29,6 +29,8 @@ Explore > Detours lists roads from `src/data/byways.json` (14, mostly western) w
 ## 0.5.4: street addresses
 Search moved from Open-Meteo's town geocoder to Photon, with the US Census for house numbers and `towns.json` without signal (see the README). Time zones come from Open-Meteo when a result is picked, else an estimate by state (`src/domain/zones.ts`). On December 27, 2026 the Census lookup and the time zone call worked for real; Photon reset the connection from the cloud, so its answers have only been mocked. Settings > Connection tests checks both on the phone. Also, addresses can now be in saved and shared trips.
 
+Forecasts ask Open-Meteo for NOAA NBM and RRFS plus its default model. Each point then counts as 3 calls (600 a minute, 10,000 a day), so `services/weather.ts` drops to the default model past 450 a minute. Adding fields or 15-minute data raises that cost. Alerts ask `api.weather.gov` for the states on the way first, then only the points in states with a road alert. Not tried on a phone. `tools/checks/depart.js` fails two checks late in the evening (seen December 29, 2026, with and without this change).
+
 ## 0.5.5: search, drag bar, holding the map
 The owner found 0.5.4's search clunky next to Google Maps, and it had lost small towns: the town geocoder is back beside Photon. Holding the map opens `SpotSheet.tsx`, whose searches go through the same one-at-a-time Overpass queue. Not tried on a phone: dragging, holding, and how the map frames under a tall panel.
 

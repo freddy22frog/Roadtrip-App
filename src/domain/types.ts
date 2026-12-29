@@ -49,6 +49,8 @@ export type OfficialAlert = {
   end: number;
   headline: string;
   instruction: string;
+  /** The counties or zones it covers, as the Weather Service words them */
+  area?: string;
 };
 
 /** Hourly forecast for one point. Arrays line up with `time` (unix seconds). */
@@ -64,6 +66,9 @@ export type Forecast = {
   vis: (number | null)[];
   gust: (number | null)[];
   cape: (number | null)[];
+  /** Height in feet above sea level where air freezes, and the ground's height here. Older saved forecasts lack them. */
+  freeze?: (number | null)[];
+  elev?: number;
 };
 
 /** Conditions at one place and moment. Temperatures F, amounts in/hour, visibility miles, wind mph. */
