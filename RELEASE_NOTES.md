@@ -10,7 +10,7 @@ The new map, radar and Google features haven't been tried on a real phone yet.
 
 ## Installing
 **If you have an older version, back up first.** 0.7.0 is signed with a new key, so Android won't install it over the old one.
-1. In the old app: Settings, Backup, and save the backup file somewhere outside the app.
+1. In the old app: Settings, Backup and restore, **Save backup to a folder**.
 2. Uninstall the old app.
 3. Install `roadtrip-0.7.0.apk`.
 4. Restore the backup from Settings, and type your service keys in again.
