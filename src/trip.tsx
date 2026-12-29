@@ -9,6 +9,7 @@ import { clearAlerts, getAlerts } from './services/alerts';
 import { getKey } from './services/keys';
 import { daysNeeded, fetchPlan, fetchWeather, type PlannedRoute } from './services/plan';
 import { load, remove, save } from './services/store';
+import { googleDelay } from './services/google';
 import { getTraffic } from './services/traffic';
 
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -177,12 +178,19 @@ function useTripState() {
     const ctl = new AbortController();
     const timer = setTimeout(async () => {
       const done = (value: TrafficState) => { if (!ctl.signal.aborted) setTraffic({ key: trafficKey, value }); };
-      const key = await getKey('tomtom');
-      if (!key) return done({ state: 'off' });
-      // TomTom only answers for departures that haven't happened
+      const [google, tomtom] = await Promise.all([getKey('google'), getKey('tomtom')]);
+      if (!google && !tomtom) return done({ state: 'off' });
+      // Both only answer for departures that haven't happened
       if (plan.depart < nowSec()) return done({ state: 'left' });
       try {
-        done({ state: 'ok', delaySec: (await getTraffic(route, plan.depart, key, ctl.signal)).delaySec });
+        // Google when there's a Google key, with TomTom to fall back on once its daily limit is used up
+        const delaySec = google
+          ? await googleDelay(route, plan.depart, google, ctl.signal).catch(async (e) => {
+            if (!tomtom) throw e;
+            return (await getTraffic(route, plan.depart, tomtom, ctl.signal)).delaySec;
+          })
+          : (await getTraffic(route, plan.depart, tomtom!, ctl.signal)).delaySec;
+        done({ state: 'ok', delaySec });
       } catch (e) {
         done({ state: 'error', error: e });
       }

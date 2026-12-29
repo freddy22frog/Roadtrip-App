@@ -16,8 +16,11 @@ import { useTheme } from '../../theme';
 
 export default function Keys() {
   return (
-    <Screen title="Traffic and gas price keys">
+    <Screen title="Google, traffic and gas price keys">
       <Txt muted>Optional. Each service gives you a key when you sign up on its site. Keys are stored only on this phone.</Txt>
+      <Section title="Google" note="Adds Google's traffic delay to your trip and a Google details button on places. Use a key limited to Places API (New) and Routes API. These requests can count toward a paid limit, so set daily caps in Google Cloud.">
+        <KeyField name="google" label="Google key" />
+      </Section>
       <TrafficCheck />
       <AreaCheck />
       <GasCheck />
@@ -145,7 +148,7 @@ function GasCheck() {
   return (
     <Section title="Station gas prices: HERE and Google" note="Compares stations within 6 miles of a town. Each test uses one request per service, which can count toward a paid limit.">
       <KeyField name="here" label="HERE key" />
-      <KeyField name="google" label="Google key" />
+      <Txt size={14} muted>The Google key is the one at the top of this screen.</Txt>
       <View style={s.row}><Txt style={{ flex: 1 }}>{`Near ${place.name}`}</Txt><Btn quiet label="Change town" onPress={() => setPicking(true)} /></View>
       <Btn quiet label="Compare gas prices" busy={c.busy} onPress={check} />
       <Results items={c.results} />

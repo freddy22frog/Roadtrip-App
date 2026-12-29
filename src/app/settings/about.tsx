@@ -14,6 +14,7 @@ export default function About() {
         <Source name="Weather and city search: Open-Meteo (CC BY 4.0), with NOAA NBM and RRFS models in the US" url="https://open-meteo.com" />
         <Source name="Official alerts: US National Weather Service" url="https://www.weather.gov" />
         <Source name="Radar: NOAA NEXRAD, from the Iowa Environmental Mesonet" url="https://mesonet.agron.iastate.edu" />
+        <Source name="With your own Google key, traffic and place details: Google Maps" url="https://maps.google.com/help/terms_maps/" />
         <Source name="Town names: GeoNames (CC BY 4.0)" url="https://www.geonames.org" />
         <Source name="Average fuel prices: US Energy Information Administration" url="https://www.eia.gov" />
       </Section>

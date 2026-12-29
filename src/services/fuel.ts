@@ -1,6 +1,7 @@
 import { type AreaPrice, GRADES } from '../domain/fuelAreas';
 import { distanceMi } from '../domain/geo';
 import type { LngLat } from '../domain/types';
+import { googleHeaders } from './google';
 import { fetchJson } from './http';
 
 export type FuelStation = {
@@ -54,11 +55,7 @@ export function parseGoogle(r: { places?: GooglePlace[] }): FuelStation[] {
 export async function googleStations(at: LngLat, key: string): Promise<FuelResult> {
   const r = await fetchJson<{ places?: GooglePlace[] }>('Google', 'https://places.googleapis.com/v1/places:searchNearby', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Goog-Api-Key': key,
-      'X-Goog-FieldMask': 'places.displayName,places.location,places.fuelOptions',
-    },
+    headers: googleHeaders(key, 'places.displayName,places.location,places.fuelOptions'),
     body: JSON.stringify({
       includedTypes: ['gas_station'],
       maxResultCount: 20,

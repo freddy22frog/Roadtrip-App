@@ -17,7 +17,7 @@ import { useTrip } from '../trip';
 
 const SLIDES = [
   ['Weather when you get there', 'The route is colored by the forecast for the time you\u2019d reach each part, not just where you start and end.'],
-  ['Pick a better time to leave', 'Drag the departure slider to dodge snow, ice, storms and crosswinds. The app suggests the calmest time for weather. To avoid traffic, add a free TomTom key in Settings: you\u2019ll see the expected delay for the time you set, so you can compare times.'],
+  ['Pick a better time to leave', 'Drag the departure slider to dodge snow, ice, storms and crosswinds. The app suggests the calmest time for weather. To avoid traffic, add a Google or free TomTom key in Settings: you\u2019ll see the expected delay for the time you set, so you can compare times.'],
   ['Explore along the way', 'Gas, hotels, food, sights and restrooms on your route, each with your arrival time. Road closures aren\u2019t included, so check 511 before you go.'],
 ];
 const STEPS = ['Welcome', 'Your vehicle', 'Memberships', 'Gas stops', 'Driving habits', 'All set'];

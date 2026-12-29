@@ -1,5 +1,5 @@
 const{check}=require('./common');
-check(async({open,trip,snap,txt,over,ok,bar})=>{const p=await open({w:360,h:740});await trip(p);const B=(n,o)=>p.getByRole('button',{name:n,...o});
+check(async({open,trip,snap,txt,over,ok,bar})=>{const p=await open({w:360,h:740,hour:8});await trip(p);const B=(n,o)=>p.getByRole('button',{name:n,...o});
  await B('Change departure').click();await p.waitForTimeout(900);let x=await txt(p);await snap(p,'80-depart');
  const slider=p.getByRole('slider',{name:'Departure time'});ok('slider shows',await slider.count()===1);ok('summary and best',/Arrive .*\d:\d\d [AP]M/.test(x)&&/Best time: /.test(x));ok('button on screen',(await B('Set departure').boundingBox()).y<700);ok('fits',await over(p));
  const time=()=>slider.getAttribute('aria-valuetext');const a=await time(),b=await slider.boundingBox();

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
+
+- The map is now Google's
+- Radar on the trip map, with a loop of the last hour
+- With your own Google key: traffic delay, and Google details on places in Explore
+- Signed with a new private key, so this one needs a backup, an uninstall and a restore
 
 - Forecasts use NOAA's higher-resolution NBM and RRFS models in the US
 - Official alerts take fewer requests, and show their headline, area and start time

@@ -1,8 +1,15 @@
-# Handoff: Road Trip 0.5.0
+# Handoff: Road Trip 0.7.0
 
 Written December 27, 2026. Read this first, then only the files you need. Update it when you finish a version.
 
 ## Where things stand
+**0.7.0** (December 29, 2026) moves the phone map to Google's (`react-native-maps`; dots are clustered in `components/clusters.ts`, markers go through `Stamp.tsx`), adds live radar with a one-hour loop (`RadarBar.tsx`), and, with a Google key in Settings, traffic delay and **Google details** on Explore places (`services/google.ts`). Signed with the new private key. **Nothing Google has been seen working on a real phone**: check the map and its night colors, dots and weather labels, panels and the Google logo, radar, and both key features.
+
+Still to build:
+- **Google search** in the place picker. Waiting on the owner: trips store a place's name and position for good, and Google's terms allow keeping neither its names nor, past 30 days, its positions.
+- Radar v2: HRRR forecast scrubbing with a "you'd be here" dot.
+- Google details in the held-spot panel.
+
 **0.6.0** adds first-run setup (`app/onboarding.tsx`, `services/firstRun.ts`, choices in `explore.tsx`), a daily driving limit (`domain/overnight.ts`), day or night departure suggestions, a fuel estimate, and Settings as a fourth tab. Browser checks treat setup as done unless they open with `first: true`. Not tried on a phone.
 
 Android weather and road trip app, built with Expo SDK 58, React Native 0.88 and TypeScript. No server of its own: the phone calls free public services. The owner tested **0.4.3** on the phone and said it seemed to work fine. **0.5.x is in progress**: Food, Sights, scenic detours and kids' breaks are built. iOS is postponed.
@@ -54,7 +61,7 @@ The owner found 0.5.4's search clunky next to Google Maps, and it had lost small
 - Keep the app clean and easy to find your way around. Bottom panels are dragged by the bar on their top edge (`Panel.tsx`, snap rules in `domain/panel.ts`), not sized with buttons.
 - The version number shows at the bottom of Settings.
 - Say what isn't known: "not listed", never "no", "closed" or zero.
-- Later: **M4** departure sliders, best time to leave and traffic. **M5** offline maps, PDF and 511 links. **v2** sign-in, elevation, radar and live hotel rates.
+- Later: **M4** departure sliders, best time to leave and traffic. **M5** offline maps, PDF and 511 links. **v2** sign-in, elevation, forecast radar and live hotel rates.
 
 ## Working with the owner
 - Push straight to `main`, with no pull request.

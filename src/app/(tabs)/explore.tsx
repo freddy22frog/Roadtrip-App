@@ -11,6 +11,7 @@ import { Potty } from '../../components/explore/Potty';
 import { Rates } from '../../components/explore/Rates';
 import { Sheet } from '../../components/Sheet';
 import { markOf, placeIcon } from '../../components/marks';
+import { GoogleDetails } from '../../components/GoogleDetails';
 import { TripMap } from '../../components/TripMap';
 import { Btn, Chip, Icon, IconBtn, Notice, Tab, Txt } from '../../components/ui';
 import type { Along } from '../../domain/corridor';
@@ -296,6 +297,7 @@ export default function Explore() {
           <Btn quiet label="Check rates" style={{ flex: 1 }} onPress={() => setRates({ hotel: h.place })} />
           <Btn quiet label={on ? 'Remove stay' : 'Stay here'} style={{ flex: 1 }} onPress={() => stayHere(h)} />
         </View>
+        {h.place.id === picked ? <GoogleDetails key={h.place.id} name={placeName(h.place)} at={h.place.at} /> : null}
       </>
     );
   };
@@ -477,6 +479,7 @@ function Details({ x, eta, zone, option, on, diesel, busy, onStop, onNav, go }: 
   return (
     <View style={{ gap: 9, paddingTop: 4 }}>
       <Txt size={15}>{`${has ? `Listed: ${has}. ` : ''}${unknown ? `${unknown} ` : ''}${hoursText(p.hours, eta, zone)}.`}</Txt>
+      <GoogleDetails key={x.key} name={placeName(p)} at={p.at} />
       {!on ? <Txt size={15}>{extra === null ? 'Checking how much time it adds' : extra === 'failed' ? `Added driving time couldn't be checked. A stop here also counts ${wait} min.` : `Adds about ${Math.max(1, Math.round(extra / 60))} min of driving, plus a ${wait} min stop.`}</Txt> : null}
       <Btn quiet={on} busy={busy} label={on ? 'Remove stop' : 'Add stop'} onPress={onStop} />
       <View style={[s.chips, { flexWrap: 'wrap' }]}>

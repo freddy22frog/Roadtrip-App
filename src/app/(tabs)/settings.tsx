@@ -42,7 +42,7 @@ export default function Settings() {
         <Row to="/settings/display" name="Display" now={{ auto: 'Matches phone', day: 'Day', night: 'Night' }[mode]} />
       </Group>
       <Group title="Connections">
-        <Row to="/settings/keys" name="Traffic and gas price keys" now={keys === null ? '' : keys || 'None added'} />
+        <Row to="/settings/keys" name="Google, traffic and gas price keys" now={keys === null ? '' : keys || 'None added'} />
         <Row to="/settings/backup" name="Backup and restore" now={made ? `Last made ${weekday(made, zone)}, ${monthDay(made, zone)}` : 'No backup made yet'} />
       </Group>
       <Group title="About">

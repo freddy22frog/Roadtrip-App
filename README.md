@@ -48,7 +48,7 @@ Expo SDK 58, React Native 0.88, Expo Router, TypeScript and Google Maps (MapLibr
 | Search | Open-Meteo, [Photon](https://photon.komoot.io), US Census Geocoder | none |
 | Places | OpenStreetMap through Overpass | none |
 | Town list | [GeoNames](https://www.geonames.org), CC BY 4.0 | built in |
-| Traffic delay, gas prices (optional) | TomTom, EIA, HERE, Google | your own |
+| Traffic delay, place details, gas prices (optional) | Google (Places, Routes), TomTom, EIA, HERE | your own |
 
 ## Not built yet
 Road conditions and closures (511), offline map background, PDF, Google sign-in and sync, forecast radar, live hotel rates, and iOS. Alerts don't cover Canada. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop.
