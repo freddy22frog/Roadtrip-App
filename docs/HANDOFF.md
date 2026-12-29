@@ -115,6 +115,7 @@ tools/android/emulator.sh stop
 
 ## Things that cost time before
 - **Map place servers (Overpass):** free and shared. Send one search at a time and wait as long as they ask. An earlier session was blocked for hours after testing too much. If you're blocked, wait; don't work around it.
+- **A release build can close on opening when the tests pass.** The shrinker removed a class that `react-native-maps` needs (`tools/android/keep.js`). After adding a native library, install the APK on the emulator and open it before sending it.
 - **`android/` is generated.** Never edit it. Its generator also rewrites part of `AGENTS.md`, which `build.sh` undoes.
 - **Two map files:** `TripMap.tsx` is the real one and `TripMap.web.tsx` is only for browser checks. Change both. A style that works in the browser can still be invalid on Android: zoom steps, for example, must be the outermost part of an expression.
 - **Map movement:** the map reframes the route only when `view` or the route changes, and leaves it alone after the user moves it. Passing a new array on every redraw used to make it jump.
