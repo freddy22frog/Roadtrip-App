@@ -7,6 +7,7 @@ import { StartTrip } from '../../components/StartTrip';
 import { BAR, Panel } from '../../components/Panel';
 import { SpotPanel, useSpot } from '../../components/SpotPanel';
 import { PlacePicker } from '../../components/PlacePicker';
+import { mapReachable } from '../../components/mapCheck';
 import { TripMap } from '../../components/TripMap';
 import { Input } from '../../components/Screen';
 import { Btn, Icon, IconBtn, levelName, Notice, RiskIcon, RiskStrip, RiskTag, Txt } from '../../components/ui';
@@ -16,7 +17,7 @@ import { clock, dayNumber, duration, monthDay, weekday, zoneName } from '../../d
 import { worstOf, zoneAt } from '../../domain/timeline';
 import { regionAt, townNear } from '../../domain/towns';
 import type { Place, Segment } from '../../domain/types';
-import { explain, fetchJson, ServiceError } from '../../services/http';
+import { explain, ServiceError } from '../../services/http';
 import { useTheme } from '../../theme';
 import { addStop, suggestStops, newId } from '../../domain/trips';
 import { fileName } from '../../domain/share';
@@ -106,7 +107,6 @@ export default function TripScreen() {
   }, [focus, editing, dragged]);
   useFocusEffect(back);
 
-  // The map library stays silent when it has no signal, so ask its server directly
   const share = async (saved: SavedTrip | null) => {
     if (!saved) return;
     setShareFailed(false);
@@ -120,7 +120,7 @@ export default function TripScreen() {
   useFocusEffect(useCallback(() => () => { setPicking(null); setTiming(false); setStarting(false); setNaming(null); closeSpot(); }, [closeSpot]));
 
   const checkMap = useCallback(() => {
-    fetchJson('the map', 'https://tiles.openfreemap.org/planet', {}, 15000).then(() => setMapFailed(false), () => setMapFailed(true));
+    void mapReachable().then((ok) => setMapFailed(!ok));
   }, []);
   useEffect(checkMap, [checkMap]);
 

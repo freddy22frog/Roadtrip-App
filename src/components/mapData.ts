@@ -1,3 +1,4 @@
+import { CLUSTER } from '../domain/camera';
 import { boundsOf, slice } from '../domain/geo';
 import type { LngLat, Piece, Route, Segment } from '../domain/types';
 import type { Theme } from '../theme';
@@ -46,8 +47,7 @@ export const MAP_FONT = ['Noto Sans Regular'];
 export const ICON_ZOOM = 9;
 /** How close the map comes to a chosen place */
 export const LOOK_ZOOM = 12.5;
-/** Nearby places join into one dot until you zoom in */
-export const CLUSTER = { radius: 26, maxZoom: 11 };
+export { CLUSTER };
 
 const line = (coordinates: [number, number][], properties: Record<string, unknown>): GeoJSON.Feature => ({
   type: 'Feature', properties, geometry: { type: 'LineString', coordinates },

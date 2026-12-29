@@ -41,8 +41,12 @@ The owner found 0.5.4's search clunky next to Google Maps, and it had lost small
 `DepartPicker` rates every half hour of the chosen day with `option.leaving` (`domain/departure.ts`); forecasts now cover at least 5 days. Waiting on the owner before the repo goes public: the license (`LICENSE` is still Expo's), a private signing key, and whether this file and `docs/plans` stay. Rest areas: the federal NTAD truck parking layer on geo.dot.gov is the candidate, not yet read.
 
 ## Decisions already made
-- **Free services only, no payment card.** So no Google Places, live pump prices, or hotel ratings. Google's terms also don't allow its places on this map.
-- Google sign-in, sync and a private signing key wait for v2. File sharing and backup cover it for now.
+- **Hybrid with Google** (December 29, 2026, replaces "free services only, no payment card"). The phone map is Google's. Google search, place details and traffic are added as extras. Valhalla routes, Open-Meteo forecasts and NWS alerts stay, so saved and shared trips keep working.
+  - Google content is never shown on a non-Google map (so not on the browser preview with real data) and is not stored beyond Google's limits.
+  - **Other users only get the map**: its key (Android map key: Maps SDK only, this package and signing key) is built in from `GOOGLE_MAPS_ANDROID_KEY`. Search, details and traffic need a services key typed into Settings (the Google key field), restricted to Places API (New) and Routes API. Without it the free services do those jobs. **Never build the services key into the app.** REST calls send `X-Android-Package` and `X-Android-Cert`.
+  - Daily caps: Autocomplete 300, each other Places request type 30, Routes 30, matrix elements 30. Debounce, use session tokens, ask for the fewest fields. No Google Weather or Geolocation.
+  - Radar will use Iowa Environmental Mesonet tiles (public domain, no key, hosts already allowed), not Google's. v1: live radar with a one-hour loop. v2: HRRR forecast scrubbing with a "you'd be here" dot. It gets its own time bar on the map. Never show stale or missing radar as current.
+- Releases are signed with a private key (see Building the app). Google sign-in and sync wait for v2.
 - Defaults: regular fuel, 2 adults, no preset brands or hotel chains. Location is asked for only when a button needs it.
 - Navigation is handed to Google Maps or Waze.
 - Settings that rarely change go in the Settings menu. Keep screens uncluttered and the map large.
@@ -86,7 +90,7 @@ tools/android/build.sh fresh         # about 11 minutes the first time, then und
 ```
 A new session may also need Java 17 (`apt-get install -y openjdk-17-jdk-headless`). If Maven Central answers 429 (too many requests), add a Gradle init script in `~/.gradle/init.d` that lists `https://maven-central.storage-download.googleapis.com/maven2/`, Google's copy, first for plugins and libraries.
 
-Use `fresh` after changing the version, `app.json` or a package. The signature it prints must start with `fac61745`, or the app won't install over the old one.
+Use `fresh` after changing the version, `app.json` or a package. The build needs `GOOGLE_MAPS_ANDROID_KEY` in the environment, and the private signing key and a file holding only its password at `~/.roadtrip-signing/roadtrip-release.keystore` and `~/.roadtrip-signing/pass` (the owner attaches them; never commit or print them). The signature it prints must start with `29eefbac`. APKs up to 0.6.0 used the public debug key (`fac61745`), so the first new one needs a backup, an uninstall and a restore.
 
 ### Testing on an emulator
 Do this once per version, just before sending it. It's slow, since there's no hardware speed-up here.

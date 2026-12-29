@@ -1,17 +1,21 @@
-import { Camera, type CameraRef, Map } from '@maplibre/maplibre-react-native';
-import { useRef } from 'react';
-import { StyleSheet } from 'react-native';
-import type { LngLat } from '../domain/types';
+import { useRef, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
+import { GOOGLE_ZOOM, latLng, lngLat, zoomOf } from '../domain/camera';
+import { NIGHT_STYLE } from './nightStyle';
 import type { PickMapProps } from './pickMapData';
 
 /** A plain map that reports what's at its middle. A tap moves there. */
 export function PickMap(p: PickMapProps) {
-  const camera = useRef<CameraRef>(null);
+  const map = useRef<MapView>(null);
+  const [width, setWidth] = useState(useWindowDimensions().width);
   return (
-    <Map style={StyleSheet.absoluteFill} mapStyle={p.theme.map} androidView="texture" logo={false} compass={false} touchPitch={false} touchRotate={false} attribution
-      onPress={(e) => camera.current?.easeTo({ center: e.nativeEvent.lngLat as LngLat, duration: 250 })}
-      onRegionDidChange={(e) => p.onMove(e.nativeEvent.center as LngLat, e.nativeEvent.zoom)}>
-      <Camera ref={camera} initialViewState={{ center: p.center, zoom: p.zoom }} />
-    </Map>
+    <View style={StyleSheet.absoluteFill} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <MapView ref={map} provider={PROVIDER_GOOGLE} style={StyleSheet.absoluteFill} customMapStyle={p.theme.night ? NIGHT_STYLE : []}
+        showsCompass={false} pitchEnabled={false} rotateEnabled={false} toolbarEnabled={false}
+        initialCamera={{ center: latLng(p.center), zoom: p.zoom + GOOGLE_ZOOM, heading: 0, pitch: 0 }}
+        onPress={(e) => map.current?.animateCamera({ center: e.nativeEvent.coordinate }, { duration: 250 })}
+        onRegionChangeComplete={(r) => p.onMove(lngLat(r), zoomOf(r, width))} />
+    </View>
   );
 }

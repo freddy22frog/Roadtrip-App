@@ -8,7 +8,8 @@ export default function About() {
   return (
     <Screen title="Data sources and privacy">
       <Section title="Where the data comes from">
-        <Source name="Map: OpenFreeMap, OpenMapTiles, OpenStreetMap contributors" url="https://www.openstreetmap.org/copyright" />
+        <Source name="Map: Google Maps" url="https://maps.google.com/help/terms_maps/" />
+        <Source name="Routes and places: © OpenStreetMap contributors" url="https://www.openstreetmap.org/copyright" />
         <Source name="Routes: Valhalla, hosted by FOSSGIS" url="https://valhalla.openstreetmap.de" />
         <Source name="Weather and city search: Open-Meteo (CC BY 4.0), with NOAA NBM and RRFS models in the US" url="https://open-meteo.com" />
         <Source name="Official alerts: US National Weather Service" url="https://www.weather.gov" />

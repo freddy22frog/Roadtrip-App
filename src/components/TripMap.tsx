@@ -1,25 +1,38 @@
-import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Images, Layer, Map, type MapRef, Marker } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
+import MapView, { Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import { corners, GOOGLE_ZOOM, latLng, lngLat, type Region, zoomOf } from '../domain/camera';
 import { boundsOf, slice } from '../domain/geo';
 import type { LngLat } from '../domain/types';
-import { alternates, CLUSTER, frameBounds, ICON_ZOOM, LOOK_ZOOM, MAP_FONT, pickPins, riskLines, type TripMapProps } from './mapData';
+import { riskColor, type Theme } from '../theme';
+import { clusterer } from './clusters';
+import { CLUSTER, frameBounds, ICON_ZOOM, LOOK_ZOOM, pickPins, type TripMapProps } from './mapData';
 import { MARK_ICONS } from './mapIcons';
-import { markPoints, nearest } from './marks';
+import type { Mark } from './marks';
+import { NIGHT_STYLE } from './nightStyle';
 import { Pin } from './Pin';
+import { Stamp } from './Stamp';
+import { Txt } from './ui';
 
 const USA: [number, number, number, number] = [-124, 26, -68, 49];
+const START: Region = { latitude: 39.5, longitude: -96, latitudeDelta: 23, longitudeDelta: 56 };
+const CENTER = { x: 0.5, y: 0.5 };
 
 export function TripMap(p: TripMapProps) {
-  const camera = useRef<CameraRef>(null);
-  const map = useRef<MapRef>(null);
-  const dots = useRef<GeoJSONSourceRef>(null);
+  const map = useRef<MapView>(null);
+  const screen = useWindowDimensions();
+  const [size, setSize] = useState({ width: screen.width, height: screen.height });
   const [ready, setReady] = useState(false);
+  const [zoom, setZoom] = useState(() => zoomOf(START, screen.width));
+  const zoomNow = useRef(zoom);
   const route = p.routes[p.selected] as (typeof p.routes)[number] | undefined;
   const seg = p.focus === null ? null : p.segments[p.focus];
   const from = seg?.fromMi ?? 0;
   const to = seg?.toMi ?? route?.miles ?? 0;
-  const { top, bottom } = p.padding;
+  // Google's logo sits inside the padding, so it stays above the panel. Some map is always left to draw on.
+  const top = Math.round(Math.min(p.padding.top, size.height * 0.35));
+  const bottom = Math.round(Math.max(0, Math.min(p.padding.bottom, size.height - top - 180)));
+  const mapPadding = useMemo(() => ({ top, bottom, left: 0, right: 0 }), [top, bottom]);
 
   const { look } = p;
   // Compared as text, so a redraw or new forecast for the same route leaves the map where you moved it
@@ -32,13 +45,16 @@ export function TripMap(p: TripMapProps) {
   const { view = '' } = p;
   const framed = p.frame?.length ? frameBounds(p.frame).join() : '';
   const lastFrame = useRef('');
+  const fit = (bounds: string, extra: number, side: number, animated = true) =>
+    map.current?.fitToCoordinates(corners(bounds.split(',').map(Number) as [number, number, number, number]).map(latLng),
+      { animated, edgePadding: { top: extra, bottom: extra, left: side, right: side } });
   useEffect(() => {
     if (!ready || look) return;
     const same = lastFrame.current === framed;
     lastFrame.current = framed;
     if (!framed || (same && moved.current)) return;
     moved.current = false;
-    camera.current?.fitBounds(framed.split(',').map(Number) as [number, number, number, number], { duration: 500, easing: 'ease', padding: { top: top + 24, bottom: bottom + 24, left: 40, right: 40 } });
+    fit(framed, 24, 40);
   }, [ready, framed, top, bottom, look]);
   useEffect(() => {
     if (!ready) return;
@@ -48,116 +64,145 @@ export function TripMap(p: TripMapProps) {
     if (look) moved.current = false;
     if (!area || look || framed || (same && (moved.current || held.current))) return;
     moved.current = false;
-    const bounds = area.split(',').map(Number) as [number, number, number, number];
-    camera.current?.fitBounds(bounds, { duration: 500, easing: 'ease', padding: { top: top + 36, bottom: bottom + 36, left: 56, right: 56 } });
+    fit(area, 36, 56);
   }, [ready, area, view, top, bottom, look, framed]);
   useEffect(() => {
-    if (ready && !route && !look && !framed) camera.current?.fitBounds(USA, { duration: 0, padding: { top, bottom, left: 12, right: 12 } });
+    if (ready && !route && !look && !framed) fit(USA.join(), 0, 12, false);
   }, [ready, route, top, bottom, look, framed]);
 
   useEffect(() => {
-    if (!ready || !look) return;
-    let live = true;
     // Never zooms back out from where you were looking
-    void (map.current?.getZoom() ?? Promise.resolve(0)).catch(() => 0).then((z) => {
-      if (live) camera.current?.flyTo({ center: look, zoom: Math.max(LOOK_ZOOM, z), duration: 500, padding: { top, bottom, left: 0, right: 0 } });
-    });
-    return () => { live = false; };
+    if (ready && look) map.current?.animateCamera({ center: latLng(look), zoom: Math.max(LOOK_ZOOM, zoomNow.current) + GOOGLE_ZOOM }, { duration: 500 });
   }, [ready, look, top, bottom]);
 
-  const others = useMemo(() => alternates(p.routes, p.selected), [p.routes, p.selected]);
-  const colored = useMemo(() => (route ? riskLines(route, p.segments, p.theme) : null), [route, p.segments, p.theme]);
+  const lines = useMemo(() => p.routes.map((r) => r.coords.map(latLng)), [p.routes]);
+  const colored = useMemo(() => (route ? p.segments.map((s) => ({ level: s.level, path: slice(route, s.fromMi, s.toMi).map(latLng) })) : []), [route, p.segments]);
   const pins = useMemo(() => (p.marks ? [] : pickPins(p.pieces, from, to)), [p.marks, p.pieces, from, to]);
-  const points = useMemo(() => markPoints(p.marks ?? [], false), [p.marks]);
-  const chosen = useMemo(() => markPoints(p.marks ?? [], true), [p.marks]);
-  const ink = p.theme.night ? 'light' : 'dark';
-  const paper = p.theme.night ? 'dark' : 'light';
-  const round = { lineCap: 'round', lineJoin: 'round' } as const;
+  const cluster = useMemo(() => clusterer((p.marks ?? []).filter((m) => !m.on)), [p.marks]);
+  const whole = Math.floor(zoom);
+  const dots = useMemo(() => cluster(whole), [cluster, whole]);
+  const chosen = useMemo(() => (p.marks ?? []).filter((m) => m.on), [p.marks]);
+  const t = p.theme;
+
+  const tapMark = (key: string) => { p.onPressMap?.(); p.onPickMark?.(key); };
 
   return (
-    <Map
-      ref={map}
-      style={StyleSheet.absoluteFill}
-      mapStyle={p.theme.map}
-      androidView="texture"
-      logo={false}
-      compass={false}
-      touchPitch={false}
-      attribution
-      attributionPosition={{ bottom: bottom + 6, right: 8 }}
-      onDidFinishLoadingMap={() => setReady(true)}
-      onPress={p.onPressMap}
-      onLongPress={(e) => p.onHold?.(e.nativeEvent.lngLat as LngLat)}
-      onRegionDidChange={(e) => { if (e.nativeEvent.userInteraction) moved.current = true; }}
-      onDidFailLoadingMap={p.onMapError}
-    >
-      <Camera ref={camera} initialViewState={{ bounds: USA, padding: { top, bottom, left: 0, right: 0 } }} />
-      {route && colored ? (
-        <>
-          <GeoJSONSource id="alternates" data={others} onPress={(e) => {
-            const i = e.nativeEvent.features[0]?.properties?.index;
-            if (typeof i === 'number') p.onPickRoute(i);
+    <View style={StyleSheet.absoluteFill} onLayout={(e) => setSize(e.nativeEvent.layout)}>
+      <MapView
+        ref={map}
+        provider={PROVIDER_GOOGLE}
+        style={StyleSheet.absoluteFill}
+        initialRegion={START}
+        mapPadding={mapPadding}
+        customMapStyle={t.night ? NIGHT_STYLE : []}
+        showsCompass={false}
+        pitchEnabled={false}
+        rotateEnabled={false}
+        toolbarEnabled={false}
+        showsIndoors={false}
+        moveOnMarkerPress={false}
+        onMapReady={() => setReady(true)}
+        onPress={() => p.onPressMap?.()}
+        onPoiClick={() => p.onPressMap?.()}
+        onLongPress={(e) => p.onHold?.(lngLat(e.nativeEvent.coordinate))}
+        onRegionChangeComplete={(region, details) => {
+          zoomNow.current = zoomOf(region, size.width);
+          setZoom(zoomNow.current);
+          if (details?.isGesture) moved.current = true;
+        }}
+      >
+        {route ? lines.flatMap((path, i) => (i === p.selected ? [] : [
+          <Polyline key={`alt-case-${i}`} coordinates={path} strokeColor={t.sheet} strokeWidth={8} zIndex={1} lineCap="round" lineJoin="round" />,
+          <Polyline key={`alt-${i}`} coordinates={path} strokeColor={t.mut} strokeWidth={4.5} zIndex={2} lineCap="round" lineJoin="round" tappable onPress={() => p.onPickRoute(i)} />,
+        ])) : null}
+        {route ? <Polyline key="risk-case" coordinates={lines[p.selected]} strokeColor={t.ink} strokeWidth={11} zIndex={3} lineCap="round" lineJoin="round" /> : null}
+        {colored.map((s, i) => (
+          <Polyline key={`risk-${i}`} coordinates={s.path} strokeColor={riskColor(t, s.level)} strokeWidth={7} zIndex={4} lineJoin="round" tappable onPress={() => p.onPickSegment(i)} />
+        ))}
+        {route ? [route.coords[0], route.coords[route.coords.length - 1]].map((at: LngLat, i) => (
+          <Stamp key={`end-${i}-${t.night}`} coordinate={latLng(at)} anchor={CENTER} zIndex={5}>
+            <View style={[s.dot, { backgroundColor: t.act, borderColor: t.halo }]} />
+          </Stamp>
+        )) : null}
+        {route ? p.stops.map((at, i) => (
+          <Stamp key={`stop-${at.join()}-${i}-${t.night}`} coordinate={latLng(at)} anchor={CENTER} zIndex={5}>
+            <View style={[s.stop, { backgroundColor: t.sheet, borderColor: t.ink }]} />
+          </Stamp>
+        )) : null}
+        {route ? pins.map((x) => (
+          <Stamp key={`${route.id}-${x.midMi}-${x.eta}-${x.conditions.temp}-${x.risk.level}-${t.night}`} coordinate={latLng(x.at)} anchor={{ x: 0.5, y: 1 }} zIndex={6}>
+            <View collapsable={false} style={{ paddingBottom: 8 }}><Pin piece={x} /></View>
+          </Stamp>
+        )) : null}
+        {dots.map((d) => ('mark' in d ? (
+          <Dot key={`${d.mark.key}-${zoom >= ICON_ZOOM}-${t.night}`} mark={d.mark} theme={t} icon={zoom >= ICON_ZOOM} onPress={() => tapMark(d.mark.key)} />
+        ) : (
+          <Stamp key={`group-${d.id}-${d.count}-${t.night}`} coordinate={latLng(d.at)} anchor={CENTER} zIndex={7} onPress={() => {
+            p.onPressMap?.();
+            const next = Math.min(d.expand(), CLUSTER.maxZoom + 1) + 0.2;
+            map.current?.animateCamera({ center: latLng(d.at), zoom: next + GOOGLE_ZOOM }, { duration: 500 });
           }}>
-            <Layer id="alt-case" type="line" style={{ ...round, lineColor: p.theme.sheet, lineWidth: 8 }} />
-            <Layer id="alt-line" type="line" style={{ ...round, lineColor: p.theme.mut, lineWidth: 4.500 }} />
-          </GeoJSONSource>
-          <GeoJSONSource id="risk" data={colored} onPress={(e) => {
-            const i = e.nativeEvent.features[0]?.properties?.index;
-            if (typeof i === 'number') p.onPickSegment(i);
-          }}>
-            <Layer id="risk-case" type="line" style={{ ...round, lineColor: p.theme.ink, lineWidth: 11 }} />
-            <Layer id="risk-line" type="line" style={{ lineJoin: 'round', lineColor: ['get', 'color'], lineWidth: 7 }} />
-          </GeoJSONSource>
-          {[route.coords[0], route.coords[route.coords.length - 1]].map((at: LngLat, i) => (
-            <Marker key={i} id={`end-${i}`} lngLat={at} anchor="center">
-              <View style={[s.dot, { backgroundColor: p.theme.act, borderColor: p.theme.halo }]} />
-            </Marker>
-          ))}
-          {p.stops.map((at, i) => (
-            <Marker key={`stop-${at.join()}-${i}`} id={`stop-${i}`} lngLat={at} anchor="center">
-              <View style={[s.stop, { backgroundColor: p.theme.sheet, borderColor: p.theme.ink }]} />
-            </Marker>
-          ))}
-          {pins.map((x) => (
-            <Marker key={`${route.id}-${x.midMi}-${x.eta}-${p.theme.night}`} id={`pin-${x.midMi}`} lngLat={x.at} anchor="bottom" offset={[0, -8]}>
-              <Pin piece={x} />
-            </Marker>
-          ))}
-        </>
-      ) : null}
-      {p.marks ? (
-        <>
-          <Images images={MARK_ICONS} />
-          <GeoJSONSource ref={dots} id="marks" data={points} cluster clusterRadius={CLUSTER.radius} clusterMaxZoom={CLUSTER.maxZoom} hitbox={TAP} onPress={(e) => {
-            const f = nearest(e.nativeEvent.features, e.nativeEvent.lngLat);
-            const { key, cluster_id: id } = f?.properties ?? {};
-            if (typeof key === 'string') p.onPickMark?.(key);
-            else if (typeof id === 'number' && f?.geometry.type === 'Point') {
-              const center = f.geometry.coordinates as LngLat;
-              void (dots.current?.getClusterExpansionZoom(id) ?? Promise.resolve(CLUSTER.maxZoom + 1)).catch(() => CLUSTER.maxZoom + 1)
-                .then((zoom) => camera.current?.flyTo({ center, zoom: zoom + 0.2, duration: 500, padding: { top, bottom, left: 0, right: 0 } }));
-            }
-          }}>
-            <Layer id="marks-dot" type="circle" style={{ circleRadius: ['step', ['zoom'], ['case', ['has', 'point_count'], 12, 7], ICON_ZOOM, 12], circleColor: p.theme.sheet, circleStrokeWidth: 2.500, circleStrokeColor: p.theme.ink }} />
-            <Layer id="marks-count" type="symbol" filter={['has', 'point_count']} style={{ textField: ['get', 'point_count_abbreviated'], textFont: MAP_FONT, textSize: 13, textColor: p.theme.ink, textAllowOverlap: true, textIgnorePlacement: true }} />
-            <Layer id="marks-icon" type="symbol" minzoom={ICON_ZOOM} filter={['!', ['has', 'point_count']]} style={{ iconImage: ['concat', ['get', 'icon'], `-${ink}`], iconAllowOverlap: true, iconIgnorePlacement: true }} />
-          </GeoJSONSource>
-          <GeoJSONSource id="chosen" data={chosen} hitbox={EXACT} onPress={(e) => {
-            const key = e.nativeEvent.features[0]?.properties?.key;
-            if (typeof key === 'string') p.onPickMark?.(key);
-          }}>
-            <Layer id="chosen-dot" type="circle" style={{ circleRadius: 16, circleColor: p.theme.act, circleStrokeWidth: 3, circleStrokeColor: p.theme.halo }} />
-            <Layer id="chosen-name" type="symbol" style={{ iconImage: ['concat', ['get', 'icon'], `-${paper}`], iconAllowOverlap: true, iconIgnorePlacement: true, textField: ['get', 'name'], textFont: MAP_FONT, textSize: 16, textAnchor: 'left', textJustify: 'left', textOffset: [1.4, 0], textMaxWidth: 8, textColor: p.theme.ink, textHaloColor: p.theme.sheet, textHaloWidth: 2.500, textAllowOverlap: true, textIgnorePlacement: true }} />
-          </GeoJSONSource>
-        </>
-      ) : null}
-      {p.me ? <Marker id="me" lngLat={p.me} anchor="center"><View accessibilityLabel="You are here" style={[s.dot, { backgroundColor: p.theme.act, borderColor: p.theme.halo, width: 24, height: 24, borderRadius: 12 }]} /></Marker> : null}
-      {p.pin ? <Marker id="pin" lngLat={p.pin} anchor="center"><View accessibilityLabel="Held spot" style={[s.held, { borderColor: p.theme.act }]} /></Marker> : null}
-    </Map>
+            <View style={s.reach}>
+              <View style={[s.group, { backgroundColor: t.sheet, borderColor: t.ink }]}><Txt size={13} weight={800}>{d.count}</Txt></View>
+            </View>
+          </Stamp>
+        )))}
+        {chosen.map((m) => (
+          <Stamp key={`chosen-${m.key}-${t.night}`} coordinate={latLng(m.at)} anchor={CENTER} zIndex={9} onPress={() => tapMark(m.key)}>
+            <View style={[s.chosen, { backgroundColor: t.act, borderColor: t.halo }]}>
+              <Image source={MARK_ICONS[`${m.icon}-${t.night ? 'dark' : 'light'}`]} style={s.icon} fadeDuration={0} />
+            </View>
+          </Stamp>
+        ))}
+        {chosen.map((m) => (
+          <Stamp key={`name-${m.key}-${m.name}-${t.night}`} coordinate={latLng(m.at)} anchor={{ x: 0, y: 0.5 }} zIndex={8}>
+            <View style={{ paddingLeft: 22 }}>
+              <View style={[s.name, { backgroundColor: t.sheet }]}><Txt size={15} weight={800} numberOfLines={2} maxFontSizeMultiplier={1.2}>{m.name}</Txt></View>
+            </View>
+          </Stamp>
+        ))}
+        {p.me ? (
+          <Stamp key={`me-${t.night}`} coordinate={latLng(p.me)} anchor={CENTER} zIndex={10}>
+            <View accessibilityLabel="You are here" style={[s.dot, { backgroundColor: t.act, borderColor: t.halo, width: 24, height: 24, borderRadius: 12 }]} />
+          </Stamp>
+        ) : null}
+        {p.pin ? (
+          <Stamp key="pin" coordinate={latLng(p.pin)} anchor={CENTER} zIndex={10}>
+            <View accessibilityLabel="Held spot" style={[s.held, { borderColor: t.act }]} />
+          </Stamp>
+        ) : null}
+      </MapView>
+      {/* The route and most places are OpenStreetMap data, which must be credited on any map */}
+      <View pointerEvents="none" style={[s.credit, { bottom: bottom + 4, backgroundColor: t.sheet }]}>
+        <Txt size={10} maxFontSizeMultiplier={1}>Routes, places © OpenStreetMap</Txt>
+      </View>
+    </View>
   );
 }
-/** Reach around a fingertip, in screen points */
-const TAP = { top: 26, right: 26, bottom: 26, left: 26 };
-/** The chosen dot is on top, so a wider reach would cover its neighbors */
-const EXACT = { top: 1, right: 1, bottom: 1, left: 1 };
-const s = StyleSheet.create({ dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 3 }, stop: { width: 17, height: 17, borderRadius: 9, borderWidth: 4 }, held: { width: 30, height: 30, borderRadius: 15, borderWidth: 6, backgroundColor: '#fff' } });
+
+function Dot({ mark, theme: t, icon, onPress }: { mark: Mark; theme: Theme; icon: boolean; onPress: () => void }) {
+  return (
+    <Stamp coordinate={latLng(mark.at)} anchor={CENTER} zIndex={7} onPress={onPress}>
+      <View style={s.reach}>
+        <View style={[icon ? s.large : s.small, { backgroundColor: t.sheet, borderColor: t.ink }]}>
+          {icon ? <Image source={MARK_ICONS[`${mark.icon}-${t.night ? 'light' : 'dark'}`]} style={s.icon} fadeDuration={0} /> : null}
+        </View>
+      </View>
+    </Stamp>
+  );
+}
+
+const s = StyleSheet.create({
+  dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 3 },
+  stop: { width: 17, height: 17, borderRadius: 9, borderWidth: 4 },
+  held: { width: 30, height: 30, borderRadius: 15, borderWidth: 6, backgroundColor: '#fff' },
+  /** Room for a fingertip around a small dot */
+  reach: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  small: { width: 16, height: 16, borderRadius: 8, borderWidth: 2.5 },
+  large: { width: 27, height: 27, borderRadius: 14, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
+  group: { width: 29, height: 29, borderRadius: 15, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
+  chosen: { width: 35, height: 35, borderRadius: 18, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 18, height: 18 },
+  name: { maxWidth: 170, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  credit: { position: 'absolute', right: 6, borderRadius: 4, paddingHorizontal: 4, opacity: 0.85 },
+});

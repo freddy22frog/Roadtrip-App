@@ -13,7 +13,7 @@ The app asks these services directly, so each one sees your IP address and what 
 | Open-Meteo | Points along your route, the places you pick, and town names or ZIP codes you type |
 | US National Weather Service | Points along your route |
 | FOSSGIS Valhalla (routing) | Your start, stops and destination |
-| OpenFreeMap | The map areas you look at |
+| Google Maps | The map areas you look at, and what Google's map library collects about the app and phone ([Google's privacy policy](https://policies.google.com/privacy)) |
 | Photon (komoot) | What you type in place search, and your start's position to rank matches |
 | US Census Geocoder | Street addresses you search |
 | Overpass servers | The stretch of road or the spot being searched |

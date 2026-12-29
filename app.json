@@ -49,7 +49,6 @@
     "scheme": "roadtrip",
     "plugins": [
       "expo-router",
-      "@maplibre/maplibre-react-native",
       "expo-secure-store",
       [
         "expo-splash-screen",

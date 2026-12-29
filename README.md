@@ -35,14 +35,14 @@ An Android app that colors your route by the weather you'll meet **at the time y
 Gas prices are area averages, and need a free US Energy Information Administration key. No free service gives each station's price, so **Live price** opens a map search. Hotel rates are checked on the booking sites.
 
 ## Tech stack
-Expo SDK 58, React Native 0.88, Expo Router, TypeScript and MapLibre. No server of its own: the phone calls public services directly.
+Expo SDK 58, React Native 0.88, Expo Router, TypeScript and Google Maps (MapLibre in the browser preview). No server of its own: the phone calls public services directly.
 
 | For | Service | Key |
 |---|---|---|
 | Forecast | [Open-Meteo](https://open-meteo.com) (free for non-commercial use, CC BY 4.0), using NOAA NBM and RRFS in the US | none |
 | Official alerts | US National Weather Service | none |
 | Routes | Valhalla server run by FOSSGIS | none |
-| Map | [OpenFreeMap](https://openfreemap.org), © OpenStreetMap contributors | none |
+| Map | Google Maps on the phone, [OpenFreeMap](https://openfreemap.org) in the browser preview | built-in map key |
 | Search | Open-Meteo, [Photon](https://photon.komoot.io), US Census Geocoder | none |
 | Places | OpenStreetMap through Overpass | none |
 | Town list | [GeoNames](https://www.geonames.org), CC BY 4.0 | built in |
@@ -58,7 +58,8 @@ There is no ready-made download yet. To try it, build it yourself.
 1. Install Node 22, JDK 17 and Android Studio (with an Android SDK).
 2. Set `ANDROID_HOME` to `%LOCALAPPDATA%\Android\Sdk`.
 3. Turn on USB debugging on the phone and plug it in.
-4. In this folder run `npm install`, then `npx expo run:android --variant release`.
+4. Set `GOOGLE_MAPS_ANDROID_KEY` to your own Maps SDK for Android key.
+5. In this folder run `npm install`, then `npx expo run:android --variant release`.
 
 Expo Go won't run this app, because the map is a native module. Keep the folder path short (for example `C:\dev\roadtrip`), since long paths can break Windows builds.
 
@@ -89,10 +90,10 @@ Starting a new session? Read [docs/HANDOFF.md](docs/HANDOFF.md) first. Browser c
 
 Trip and backup files are plain JSON, read and checked in `src/domain/share.ts`. Android opens them through `src/app/+native-intent.ts`.
 
-API keys are typed into the app and kept in the phone's encrypted storage. Never put them in this folder.
+Service keys are typed into the app and kept in the phone's encrypted storage. The map key comes from the build machine's environment. Never put either in this folder.
 
 ## Signing
-Test APKs are signed with the public debug key that comes with the project template. Before Google sign-in or a Play Store release, make a private key and keep it outside this folder. Changing keys means uninstalling the old app first, so save a backup file before switching.
+Release APKs from `tools/android/build.sh` are signed with a private key kept outside this folder (`tools/android/signing.js`, paths in `tools/android/env.sh`). Without it, a build by hand falls back to the template's public debug key, and Google's map stays blank unless your map key allows that signature. Changing keys means uninstalling the old app first, so save a backup file before switching.
 
 ## Design
 `docs/mockups` holds the approved screen mockups. They use sample data and open in any browser.
