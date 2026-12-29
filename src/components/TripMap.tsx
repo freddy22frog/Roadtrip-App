@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
-import MapView, { Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Polyline, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { corners, GOOGLE_ZOOM, latLng, lngLat, type Region, zoomOf } from '../domain/camera';
 import { boundsOf, slice } from '../domain/geo';
+import { RADAR_MAX_ZOOM } from '../domain/radar';
 import type { LngLat } from '../domain/types';
 import { riskColor, type Theme } from '../theme';
 import { clusterer } from './clusters';
-import { CLUSTER, frameBounds, ICON_ZOOM, LOOK_ZOOM, pickPins, type TripMapProps } from './mapData';
+import { CLUSTER, frameBounds, ICON_ZOOM, LOOK_ZOOM, pickPins, RADAR_OPACITY, type TripMapProps } from './mapData';
 import { MARK_ICONS } from './mapIcons';
 import type { Mark } from './marks';
 import { NIGHT_STYLE } from './nightStyle';
@@ -111,6 +112,9 @@ export function TripMap(p: TripMapProps) {
           if (details?.isGesture) moved.current = true;
         }}
       >
+        {p.radar?.map((r) => (
+          <UrlTile key={r.url} urlTemplate={r.url} maximumNativeZ={RADAR_MAX_ZOOM} maximumZ={22} opacity={r.shown ? RADAR_OPACITY : 0} zIndex={0} />
+        ))}
         {route ? lines.flatMap((path, i) => (i === p.selected ? [] : [
           <Polyline key={`alt-case-${i}`} coordinates={path} strokeColor={t.sheet} strokeWidth={8} zIndex={1} lineCap="round" lineJoin="round" />,
           <Polyline key={`alt-${i}`} coordinates={path} strokeColor={t.mut} strokeWidth={4.5} zIndex={2} lineCap="round" lineJoin="round" tappable onPress={() => p.onPickRoute(i)} />,

@@ -65,6 +65,9 @@ const ICONS = {
   filter: 'M4 6h16M7 12h10M10 18h4',
   locate: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v5M12 17v5M2 12h5M17 12h5',
   check: 'M5 12.500l4.500 4.500L19 7',
+  play: 'M8 5l11 7-11 7z',
+  pause: 'M8 5v14M16 5v14',
+  radar: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M7 12a5 5 0 1 0 10 0M12 12l6-6',
 };
 export function Icon({ name, size = 24, color }: { name: keyof typeof ICONS; size?: number; color?: string }) {
   const t = useTheme();

@@ -29,6 +29,7 @@ An Android app that colors your route by the weather you'll meet **at the time y
 - **On the road:** Potty Break finds the next restrooms, and Kids aboard plans breaks
 - **Hold the map** to add a stop, check rates or search around a spot, with results on the map
 - **Choose on map** when picking a start, destination or stop
+- **Radar** on the trip map, live with a one-hour loop
 - **Send to Maps/Waze** for turn-by-turn directions, which choose their own roads
 - **Share and back up** trips as files
 
@@ -41,6 +42,7 @@ Expo SDK 58, React Native 0.88, Expo Router, TypeScript and Google Maps (MapLibr
 |---|---|---|
 | Forecast | [Open-Meteo](https://open-meteo.com) (free for non-commercial use, CC BY 4.0), using NOAA NBM and RRFS in the US | none |
 | Official alerts | US National Weather Service | none |
+| Radar, last hour | [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu) NEXRAD tiles | none |
 | Routes | Valhalla server run by FOSSGIS | none |
 | Map | Google Maps on the phone, [OpenFreeMap](https://openfreemap.org) in the browser preview | built-in map key |
 | Search | Open-Meteo, [Photon](https://photon.komoot.io), US Census Geocoder | none |
@@ -49,7 +51,7 @@ Expo SDK 58, React Native 0.88, Expo Router, TypeScript and Google Maps (MapLibr
 | Traffic delay, gas prices (optional) | TomTom, EIA, HERE, Google | your own |
 
 ## Not built yet
-Road conditions and closures (511), offline map background, PDF, Google sign-in and sync, radar, live hotel rates, and iOS. Alerts don't cover Canada. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop.
+Road conditions and closures (511), offline map background, PDF, Google sign-in and sync, forecast radar, live hotel rates, and iOS. Alerts don't cover Canada. The free route server allows about 930 straight-line miles per leg, so longer trips need a stop.
 
 ## Install
 There is no ready-made download yet. To try it, build it yourself.

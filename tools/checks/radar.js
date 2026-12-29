@@ -1,0 +1,10 @@
+const{check}=require('./common');
+check(async({open,trip,snap,txt,over,ok})=>{const p=await open({w:360,h:740});await trip(p);const B=(n,o)=>p.getByRole('button',{name:n,...o});
+ ok('no radar until asked',p.tiles.length===0);await B('Show radar').click();await p.waitForTimeout(2000);let x=await txt(p);await snap(p,'90-radar');
+ ok('newest radar shows',/Radar \d+:\d\d [AP]M, newest/.test(x));ok('only the newest is fetched',p.tiles.length>0&&!p.tiles.some(u=>/-m\d\dm/.test(u)));ok('fits',await over(p));
+ await B('Play the last hour').click();await p.waitForTimeout(3500);x=await txt(p);ok('loop moves',!/, newest/.test(x)||p.tiles.some(u=>/-m55m/.test(u)));ok('older pictures fetched',p.tiles.some(u=>/-m55m/.test(u)));
+ await B('Pause radar').click();await B(/^Radar at /).first().click();await p.waitForTimeout(500);await snap(p,'91-past');
+ await B('Hide radar').click();await p.waitForTimeout(300);ok('radar hides',!/Radar \d+:/.test(await txt(p)));
+ p.radarAge=3600;await B('Show radar').click();await p.waitForTimeout(1500);x=await txt(p);await snap(p,'92-old');ok('old radar is not shown as current',/Radar is old/.test(x)&&await B('Play the last hour').count()===0);
+ await B('Hide radar').click();p.mode='noradar';await B('Show radar').click();await p.waitForTimeout(1500);ok('says when radar fails',/can.t be reached\. Nothing is shown/.test(await txt(p)));
+ ok('no page errors '+p.errs,!p.errs.length)});

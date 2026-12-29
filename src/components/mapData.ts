@@ -5,6 +5,10 @@ import type { Theme } from '../theme';
 import { riskColor } from '../theme';
 import type { Mark } from './marks';
 
+/** One radar picture's tiles. Hidden ones are fetched ahead for the loop. */
+export type RadarLayer = { url: string; shown: boolean };
+export const RADAR_OPACITY = 0.65;
+
 export type TripMapProps = {
   theme: Theme;
   routes: Route[];
@@ -29,6 +33,7 @@ export type TripMapProps = {
   /** Found places. Weather labels are hidden while these show. */
   marks?: Mark[];
   onPickMark?: (key: string) => void;
+  radar?: RadarLayer[];
   /** Point to center on, such as the chosen place */
   look?: LngLat | null;
   me?: LngLat | null;

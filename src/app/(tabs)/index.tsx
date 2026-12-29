@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { StartTrip } from '../../components/StartTrip';
 import { BAR, Panel } from '../../components/Panel';
 import { SpotPanel, useSpot } from '../../components/SpotPanel';
 import { PlacePicker } from '../../components/PlacePicker';
+import { useRadar } from '../../components/RadarBar';
 import { mapReachable } from '../../components/mapCheck';
 import { TripMap } from '../../components/TripMap';
 import { Input } from '../../components/Screen';
@@ -84,6 +85,7 @@ export default function TripScreen() {
   const presets = [smallest, usual, Math.round(space * 0.72), space - inset.top];
   const sheetH = !option ? 0 : Math.min(dragged ?? usual, space - inset.top);
   const spot = useSpot(space, inset.top);
+  const radar = useRadar(useIsFocused());
   const closeSpot = spot.close;
   const small = !dragging && !seg && !!option && sheetH <= smallest + 30;
   const [hintH, setHintH] = useState(230);
@@ -91,7 +93,10 @@ export default function TripScreen() {
   const covered = option ? Math.min(sheetH, Math.round(space * 0.72)) : hintH + 40;
   const stopPoints = useMemo(() => stops.map((x): [number, number] => [x.place.lng, x.place.lat]), [stops]);
   const under = spot.at ? Math.min(spot.height, Math.round(space * 0.72)) : covered;
-  const padding = useMemo(() => ({ top: topH, bottom: under }), [topH, under]);
+  const [radarH, setRadarH] = useState(130);
+  // The route is framed above the radar bar while it shows
+  const barH = radar.on && !spot.at ? radarH : 0;
+  const padding = useMemo(() => ({ top: topH, bottom: under + barH }), [topH, under, barH]);
 
   // A key may have been added in Settings
   useFocusEffect(recheckTraffic);
@@ -154,7 +159,8 @@ export default function TripScreen() {
         onHold={spot.open}
         {...spot.map}
         onPickMark={spot.onPickMark}
-        onMapError={() => setMapFailed(true)} />
+        onMapError={() => setMapFailed(true)}
+        radar={radar.layers} />
 
       <View style={[s.top, { top: inset.top + 8 }]} pointerEvents="box-none" onLayout={(e) => setTopH(inset.top + 8 + e.nativeEvent.layout.height)}>
         <View style={[s.card, { backgroundColor: t.sheet }]}>
@@ -194,6 +200,11 @@ export default function TripScreen() {
           <Notice><Txt>The map background can&apos;t load right now. Saved routes and forecasts still show.</Txt><View style={{ flexDirection: 'row', gap: 8 }}><Btn quiet label="Hide" style={{ flex: 1 }} onPress={() => setMapFailed(false)} /><Btn quiet label="Try again" style={{ flex: 1 }} onPress={checkMap} /></View></Notice>
         ) : null}
       </View>
+
+      {!spot.at && !radar.on ? (
+        <View style={[s.tools, { top: topH + 8 }]}><IconBtn name="radar" label="Show radar" onPress={radar.toggle} /></View>
+      ) : null}
+      {!spot.at && radar.bar ? <View onLayout={(e) => setRadarH(e.nativeEvent.layout.height + 8)} style={[s.radar, { bottom: (option ? sheetH : hintH + 40) + 22 }]}>{radar.bar}</View> : null}
 
       {option ? (
         <Panel label="Trip panel height" height={sheetH} presets={presets} style={[s.sheet, { backgroundColor: t.sheet }, spot.at ? s.gone : null]} onDrag={setDragging}
@@ -516,6 +527,8 @@ const s = StyleSheet.create({
   card: { borderRadius: 16, paddingLeft: 14, paddingRight: 8, paddingVertical: 8, flexDirection: 'row', gap: 10, alignItems: 'center', elevation: 4, boxShadow: '0 2px 12px #0003' },
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 6 },
   status: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 12, padding: 12, elevation: 3 },
+  tools: { position: 'absolute', right: 12 },
+  radar: { position: 'absolute', left: 8, right: 8 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, elevation: 12, boxShadow: '0 -4px 20px #0002' },
   small: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 14 },
   bar: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },

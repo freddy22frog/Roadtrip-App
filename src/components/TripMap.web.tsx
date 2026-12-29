@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Image } from 'react-native';
 import { boundsOf, slice } from '../domain/geo';
-import { alternates, CLUSTER, frameBounds, ICON_ZOOM, LOOK_ZOOM, MAP_FONT, pickPins, riskLines, type TripMapProps } from './mapData';
+import { RADAR_MAX_ZOOM } from '../domain/radar';
+import { alternates, CLUSTER, frameBounds, ICON_ZOOM, LOOK_ZOOM, MAP_FONT, pickPins, RADAR_OPACITY, riskLines, type TripMapProps } from './mapData';
 import { MARK_ICONS } from './mapIcons';
 import { markPoints, nearest } from './marks';
 import { Pin } from './Pin';
@@ -78,6 +79,22 @@ export function TripMap(p: TripMapProps) {
     return () => { setMap(null); m.remove(); };
   }, [p.theme]);
 
+  const { radar } = p;
+  const drawn = useRef(new Set<string>());
+  useEffect(() => {
+    if (!map) { drawn.current.clear(); return; }
+    const want = new Map((radar ?? []).map((r) => [r.url, r.shown]));
+    for (const url of drawn.current) if (!want.has(url)) { map.removeLayer(url); map.removeSource(url); drawn.current.delete(url); }
+    for (const [url, shown] of want) {
+      if (!drawn.current.has(url)) {
+        map.addSource(url, { type: 'raster', tiles: [url], tileSize: 256, maxzoom: RADAR_MAX_ZOOM });
+        // Under the route and everything drawn on it
+        map.addLayer({ id: url, source: url, type: 'raster' }, 'alt-case');
+        drawn.current.add(url);
+      }
+      map.setPaintProperty(url, 'raster-opacity', shown ? RADAR_OPACITY : 0);
+    }
+  }, [map, radar]);
   useEffect(() => {
     if (!map || !route) return;
     (map.getSource('alternates') as maplibregl.GeoJSONSource).setData(alternates(p.routes, p.selected));
